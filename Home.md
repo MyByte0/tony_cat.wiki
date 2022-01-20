@@ -131,11 +131,22 @@ virtual void AfterLoadConfig() {};
 
 日志模块，提供日志输出接口，被其他所有模块调用。使用libfmt进行格式化处理，可以不用关心格式化参数的数据类型，使用比较方便也不容易出错，性能也比c format的格式化好不少。此库也已加入到c++20 stl 标准。
 
-注意 LOG\_FATAL 会让服务器宕机。一些服务器启动必要性的逻辑可以用这个日志。
+注意 LOG_FATAL 会让服务器宕机。一些服务器启动必要性的逻辑可以用这个日志。
 
-| C++LOG\_DEBUG()LOG\_INFO()LOG\_WARN()LOG\_ERROR()LOG\_FATAL()
-// for example:std::string str;int32\_t n = 0;uint64\_t ln = 0;std::vector\&lt;int\&gt; v = {1, 2, 3};LOG\_INFO(&quot;test log string:{}, int:{}, big int:{}, vector:{}&quot;, str, n, ln, v); |
-| --- |
+```C++
+LOG_DEBUG();
+LOG_INFO();
+LOG_WARN();
+LOG_ERROR();
+LOG_FATAL();
+
+// for example:
+std::string str;
+int32_t n = 0;
+uint64_t ln = 0;
+std::vector<int> v = {1, 2, 3};
+LOG_INFO("test log string:{}, int:{}, big int:{}, vector:{}", str, n, ln, v);
+```
 
 **NetModule**
 
