@@ -120,7 +120,7 @@ virtual void AfterLoadConfig() {};
 
 各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个Mysql线程来处理数据库读写，等等。具体数值可以进行压测调优。
 
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/net_pb_net.png)
+![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/thread_pro.png)
 
 ## **常用模块介绍**
 
