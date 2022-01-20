@@ -160,13 +160,18 @@ NetModule使用单独一个线程去进行监听端口和accept，内部维护�
 
 在tools/Excel下存放gen.sh和gen.py脚本，可通过excel生成C++解析配置代码和对应的xml文件。以ServerList为例，在ConfigModule头文件添加
 
-| C++DEFINE\_CONFIG\_DATA(ServerListConfigData, &quot;../../config/xml/ServerList.xml&quot;); |
-| --- |
+```C++
+DEFINE_CONFIG_DATA(ServerListConfigData, "../../config/xml/ServerList.xml");
+```
 
 和源文件中添加代码
 
-| C++if (false == LoadServerListConfigData()) {LOG\_ERROR(&quot;LoadServerListConfigData false.&quot;);return;} |
-| --- |
+```C++
+if (false == LoadServerListConfigData()) {
+    LOG_ERROR("LoadServerListConfigData false.");
+    return;
+}
+```
 
 即可使用此配置，无需手动写配置解析代码。
 
@@ -182,8 +187,25 @@ excel文件定义示例：
 
 第三行标识字段类型，目前支持的类型有：
 
-| Scheme&#39;int32&#39; &#39;int64&#39; &#39;string&#39;&#39;date&#39; &#39;[int32]&#39;&#39;[int64]&#39;&#39;[string]&#39;&#39;[date]&#39;&#39;[{int32,int32}]&#39;&#39;[{int32,int64}]&#39;&#39;[{int32,string}]&#39;&#39;[{int64,int32}]&#39;&#39;[{int64,int64}]&#39;&#39;[{int64,string}]&#39;&#39;[{string,int32}]&#39;&#39;[{string,int64}]&#39;&#39;[{string,string}]&#39; |
-| --- |
+```Scheme
+'int32' 
+'int64' 
+'string'
+'date' 
+'[int32]'
+'[int64]'
+'[string]'
+'[date]'
+'[{int32,int32}]'
+'[{int32,int64}]'
+'[{int32,string}]'
+'[{int64,int32}]'
+'[{int64,int64}]'
+'[{int64,string}]'
+'[{string,int32}]'
+'[{string,int64}]'
+'[{string,string}]'
+```
 
 基础类型有int32，int64，string，date，其中date格式为 2020-12-12 15.00.00 这样。
 
@@ -201,8 +223,17 @@ NetPbModule的具体protobuf协议定义见网络协议部分。
 
 使用：
 
-| C++// 注册网络事件m\_pNetPbModule-\&gt;RegisterHandle(this, &amp;ServiceGovernmentModule::OnHandleSSHeartbeatReq);// 回包Pb::SSHeartbeatRsp msgHeartbeatRsp;m\_pNetPbModule-\&gt;SendPacket(sessionId, head, msgHeartbeatRsp);// 函数原型void OnHandleSSHeartbeatReq(Session::session\_id\_t sessionId, Pb::ServerHead&amp; head, Pb::SSHeartbeatReq&amp; heartbeat)； |
-| --- |
+```
+// 注册网络事件
+    m_pNetPbModule->RegisterHandle(this, &ServiceGovernmentModule::OnHandleSSHeartbeatReq);
+    
+// 回包
+    Pb::SSHeartbeatRsp msgHeartbeatRsp;
+    m_pNetPbModule->SendPacket(sessionId, head, msgHeartbeatRsp);
+    
+// 函数原型
+    void OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatReq& heartbeat)；
+```
 
 注意在业务逻辑代码编写的过程中，OnHandleXXX 注册事件函数内必须要看的到SendPacket返回给客户端，包含异步流程可以用匿名函数或协程，不能让逻辑散开，否则导致代码混乱并且难以维护。
 
@@ -218,8 +249,16 @@ SSHead 中的 trans\_id，便于一个业务涉及多服务节点调用下的问
 
 对服务器提供Rpc请求接口，可使用匿名函数/协程来访问其他节点的接口，使得逻辑处理在一个函数体内，逻辑连续清晰。使用示例：
 
-| C++Pb::ServerHead head;Pb::SSHeartbeatReq heartbeat;heartbeat.set\_req\_time(time(nullptr));m\_pRpcModule-\&gt;RpcRequest(nSessionId, head, heartbeat, [](Session::session\_id\_t sessionId, Pb::ServerHead&amp; head, Pb::SSHeartbeatRsp&amp; heartbeat) {// dosomething hereLOG\_INFO(&quot;server heartbeat request success on session：{}&quot;, sessionId);}); |
-| --- |
+```C++
+    Pb::ServerHead head;
+    Pb::SSHeartbeatReq heartbeat;
+    heartbeat.set_req_time(time(nullptr));
+    m_pRpcModule->RpcRequest(nSessionId, head, heartbeat, 
+      [](Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatRsp& heartbeat) {
+        // dosomething here
+        LOG_INFO("server heartbeat request success on session：{}", sessionId);
+    });
+```
 
 **依赖关系图**
 
@@ -249,8 +288,12 @@ MutableXXX如需要分级的脏标记，可返回一个代理类。
 
 对于不同逻辑模块相互调用，调用者不关心返回值，使用PlayerEventModule发送信号，让需要关心这个信号的模块调用m\_pPlayerEventModule注册监听接口，减少模块之间的耦合。例如PlayerBasePropertyModule处理加经验和升级，如果升级，有如下代码：
 
-| C++EventPlayerLevelUp stEventPlayerLevelUp;stEventPlayerLevelUp.before\_level = nOldLevel;stEventPlayerLevelUp.current\_level = nNewLevel;m\_pPlayerEventModule-\&gt;SendEvent(playerData, stEventPlayerLevelUp); |
-| --- |
+```C++
+EventPlayerLevelUp stEventPlayerLevelUp;
+stEventPlayerLevelUp.before_level = nOldLevel;
+stEventPlayerLevelUp.current_level = nNewLevel;
+m_pPlayerEventModule->SendEvent(playerData, stEventPlayerLevelUp);
+```
 
 **PlayerConditionModule**
 
@@ -258,8 +301,11 @@ MutableXXX如需要分级的脏标记，可返回一个代理类。
 
 条件系统一般由策划去配置达成条件放在引导系统，任务系统，成就系统，活动系统等等中，这些系统可以调用条件系统的接口去解析字符串条件，然后注册条件监听回调函数，条件达成时回调函数去改变状态，向客户端发通知去同步状态。条件一般配置为：
 
-| C++&quot;PlayerLevel\&gt;=5 &amp; E RoleMood \&gt; 6&quot; // 玩家5级以上，并且存在角色心情值大于6&quot;(PlayerLevel\&gt;=10 &amp; TaskIdFinish=100343) | (AchievementIdFinish=104534)&quot; // 玩家10级并且100343任务完成 或者 成就104534达成&quot;(DungeonIdFinish=12341 | DungeonIdFinish=12342) &amp; DungeonEvaluate \&gt;5 &amp; Times \&gt;=3&quot; //玩家刷图ID 12341或 12342 评价超过5 的次数大于等于3次 |
-| --- |
+```C++
+"PlayerLevel>=5 & E RoleMood > 6"      // 玩家5级以上，并且存在角色心情值大于6
+"(PlayerLevel>=10 & TaskIdFinish=100343) | (AchievementIdFinish=104534)" // 玩家10级并且100343任务完成 或者 成就104534达成
+"(DungeonIdFinish=12341 | DungeonIdFinish=12342) & DungeonEvaluate >5 & Times >=3"   //玩家刷图ID 12341或 12342  评价超过5 的次数大于等于3次
+```
 
 有符号 !(非) , E (存在) ,A (任意) 三个修饰条件。
 
@@ -415,14 +461,36 @@ clang-format格式刷。cpplint插件风格检查。
 
 业务逻辑大体分为两种：
 
-| C++if(check1()) {LOG ...return;}
-if(check2()) {LOG ...return;}
-if(check3()) {LOG ...return;}
-DoSomething(); |
-| --- |
+```C++
+if(check1()) {
+    LOG ...
+    return;
+}
 
-| C++if(condition1()) {DoSomething1();} else if(condition2()) {DoSomething2();} else if(condition3()) {DoSomething3();} else {DoSomething3();} |
-| --- |
+if(check2()) {
+    LOG ...
+    return;
+}
+
+if(check3()) {
+    LOG ...
+    return;
+}
+
+DoSomething();
+```
+
+```C++
+if(condition1()) {
+    DoSomething1();
+} else if(condition2()) {
+    DoSomething2();
+} else if(condition3()) {
+    DoSomething3();
+} else {
+    DoSomething3();
+}
+```
 
 两种主要逻辑形式，代码形式尽量向这两种形式靠拢。这两种可以组合起来使用，例如后者的DoSomething1()可以替换为 上面的代码。统一风格起来降低阅读成本，增加维护效率。
 
