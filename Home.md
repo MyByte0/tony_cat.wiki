@@ -73,11 +73,21 @@ XXXModule继承于ModuleBase，ModuleBase提供虚方法，这些模块和虚方
 
 设计为 BeforeXXX ，OnXXX，AfterXXX 是为了解决不同模块间的初始化顺序依赖问题。
 
-| C++virtual void BeforeInit() {}virtual void OnInit() {}virtual void AfterInit() {}
-virtual void BeforeStop() {}virtual void OnStop() {}virtual void AfterStop() {}
-virtual void BeforeUpdate() {}virtual void OnUpdate() {}
-virtual void OnLoadConfig() {}virtual void AfterLoadConfig() {} |
-| --- |
+```C++  
+virtual void BeforeInit() {};
+virtual void OnInit() {};
+virtual void AfterInit() {};
+  
+virtual void BeforeStop() {};
+virtual void OnStop() {};
+virtual void AfterStop() {};
+
+virtual void BeforeUpdate() {};
+virtual void OnUpdate() {};
+
+virtual void OnLoadConfig() {};
+virtual void AfterLoadConfig() {};
+```
 
 使用自己的Module时需要在ServerApp类内去注册到ModuleManager内。由ModuleManager调用。在初始化时，首先通过REGISTER\_MODULE去注册各个模块，注意各个模块的注册顺序，注册的顺序决定的模块被调用的顺序。被依赖的模块在前面注册，如公用的LogModule最先注册，NetPbModule依赖NetModule， 所以先注册NetModule，再注册NetPbModule。RpcModule又依赖于NetPbModule中的protobuf协议解析，所以RpcModule放在NetPbModule之后注册。
 
