@@ -5,7 +5,6 @@ build with asio, protobuf, tinyxml2, glog.
 and include a excel to xml/cpp code tool.  
   
 
-![Shape1](RackMultipart20220120-4-fzpuhf_html_7486ba8416d6d076.gif)
 
 # **服务器框架**
 
@@ -121,7 +120,7 @@ virtual void AfterLoadConfig() {};
 
 各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个Mysql线程来处理数据库读写，等等。具体数值可以进行压测调优。
 
-![](RackMultipart20220120-4-fzpuhf_html_46954551db37365e.png)
+![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/net_pb_net.png)
 
 ## **常用模块介绍**
 
@@ -177,7 +176,7 @@ if (false == LoadServerListConfigData()) {
 
 excel文件定义示例：
 
-![](RackMultipart20220120-4-fzpuhf_html_7d43b1610d6865e6.png)
+![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/excel_config.png)
 
 对于列而言，第一列统一名字为 Id ，并且不可重复。
 
@@ -237,7 +236,7 @@ NetPbModule的具体protobuf协议定义见网络协议部分。
 
 注意在业务逻辑代码编写的过程中，OnHandleXXX 注册事件函数内必须要看的到SendPacket返回给客户端，包含异步流程可以用匿名函数或协程，不能让逻辑散开，否则导致代码混乱并且难以维护。
 
-SSHead 中的 trans\_id，便于一个业务涉及多服务节点调用下的问题排查。
+SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问题排查。
 
 **ServiceGovmentModule**
 
@@ -323,7 +322,7 @@ m_pPlayerEventModule->SendEvent(playerData, stEventPlayerLevelUp);
 
 网络协议按照报文包的形式进行组装，大端网络传输，转化为小端系统(服务器和桌面x86,苹果安卓arm均是小端)需要SwapUint32翻转字节。含义具体如下图：
 
-![](RackMultipart20220120-4-fzpuhf_html_56945a1aa4fd5548.png)
+![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/net_pb_net.png)
 
 NetPacketData前面固定12字节大小。
 
