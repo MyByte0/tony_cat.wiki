@@ -42,7 +42,7 @@ tinyxml2解析xml配置库。
 
 一个类的抽象定义能是有利于人理解的概念。这样会便于更简单的学习和使用，在维护和扩展时，不会过分思考和纠结我我需要在哪个类扩展接口，我需要依赖哪些类需要在哪里找。
 
-然后想到了ECS系统模型，Entity-Component-System（实体-组件-系统），用组合的方式来组织逻辑，游戏内的每一个基本单元都是一个实体，每个实体又由一个或多个组件构成，每个组件仅仅包含代表其特性的数据，在组件中没有任何方法，方法是在系统里实现和调用。最经典的应用是UE4游戏引擎。然而在游戏服务器中，实体类型比较少，一般也就RoleEntity，BattleRoomEntity，DungeonEntity, SceneEntity,这几类。比如RoleEntity，里面放着MissionComponent，BasePropertyComponent，AchievementComponent。
+然后想到了ECS系统模型，Entity-Component-System（实体-组件-系统），用组合的方式来组织逻辑，游戏内的每一个基本单元都是一个实体，每个实体又由一个或多个组件构成，每个组件仅仅包含代表其特性的数据，在组件中没有任何方法，方法是在系统里实现和调用。最经典的应用是UE4游戏引擎。然而在游戏服务器中，实体类型比较少，一般也就RoleEntity，BattleRoomEntity，DungeonEntity, SceneEntity,这几类。比如RoleEntity，里面放着MissionComponent，BasePropertyComponent，AchievementComponent。实施逻辑类和状态分离，逻辑系统去桥接需求（包括外部功能需求和内部逻辑抽象），数据类去贴合语言编程。
 
 lambda/协程简化异步逻辑开发，异步查询逻辑提供相应的接口，做到低耦合，逻辑不被割裂。lambda好处，不需要对函数调用返回做侵入。协程好处，设计得当，不用考虑闭包指针的生命周期，for循环异步好写（当然lambda也可以封装个SingalWait辅助类）。
 
