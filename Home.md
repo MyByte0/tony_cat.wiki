@@ -388,7 +388,9 @@ PbPacketLen-PbPacketHeadLen。
 
 **BattleServer**
 
-处理副本，战斗，房间的逻辑。消息通过LogicServer转发。
+处理副本，战斗，房间的逻辑。消息通过LogicServer转发。需要网络优化，考虑战斗同步消息不通过LogicServer，与客户端udp传输，或考虑KCP，QUIC等解决方案。
+
+战斗场景产生性能瓶颈，使用线程池拆分低状态耦合的业务。
 
 故障后，副本和战斗丢失，玩家被踢出战斗，需重新新建副本。房间逻辑做了可用性保证，状态全部缓存在了redis，可由RouterServer重新定位一个服务器继续后续服务。
 
