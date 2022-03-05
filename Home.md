@@ -519,7 +519,7 @@ python的excel脚本生成的配置接口可以包含查找键。
 
 修改python的excel脚本增加ServerErrorCode转ErrorString代码，可以使用tag dispath做编译期转换，具体可参考server\_common/server\_define.h 实现。
 
-缺少ORM库，考虑使用ODB，或用自己写，用protobuf做schema，此方案github已经有人实现过了。
+缺少ORM库，考虑使用ODB，或用自己写，用protobuf做schema，或其他方案。
 
 服务发现模块使用zookeeper代替，成熟的一致性分布式解决方案。或者使用如fakfa消息队列库，抽离出处理对象的概念。
 
