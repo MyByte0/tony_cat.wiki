@@ -248,7 +248,8 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
 **RpcModule**
 
 对服务器提供Rpc请求接口，可使用匿名函数/协程来访问其他节点的接口，使得逻辑处理在一个函数体内，逻辑连续清晰。使用示例：
-
+  
+异步接口：  
 ```C++
     Pb::ServerHead head;
     Pb::SSHeartbeatReq heartbeat;
@@ -258,8 +259,20 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
         // dosomething here
         LOG_INFO("server heartbeat request success on session：{}", sessionId);
     });
-```
+```  
+  
+协程接口：  
+```C++  
+    auto nSessionId = stServerInstanceInfo.nSessionId;
+    Pb::ServerHead head;
+    Pb::SSHeartbeatReq heartbeat;
 
+    Session::session_id_t rspSessionId = 0;
+    Pb::ServerHead headRsp;
+    Pb::SSHeartbeatRsp msgRsp;
+    co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, rspSessionId, headRsp, msgRsp);
+```  
+  
 **依赖关系图**
 
 基础模块的依赖关系如下图，其中LogModule特殊，被所有模块所依赖：
