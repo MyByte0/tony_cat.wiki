@@ -232,7 +232,10 @@ NetPbModule的具体protobuf协议定义见网络协议部分。
     m_pNetPbModule->SendPacket(sessionId, head, msgHeartbeatRsp);
     
 // 函数原型
-    void OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatReq& heartbeat)；
+    // 普通回调函数
+    void OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatReq& heartbeat);
+    // 协程回调函数，注意传入参数不带引用是为了考虑传入参数生命周期问题
+    CoroutineTask<void> OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead head, Pb::SSHeartbeatReq heartbeat);
 ```
 
 注意在业务逻辑代码编写的过程中，OnHandleXXX 注册事件函数内必须要看的到SendPacket返回给客户端，包含异步流程可以用匿名函数或协程，不能让逻辑散开，否则导致代码混乱并且难以维护。
