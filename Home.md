@@ -10,7 +10,7 @@ and include a excel to xml/cpp code tool.
 
 ## **概述**
 
-一个服务器框架主要基于c++11/c++20。使用lambda/协程做异步调用，数据定时保存。
+一个服务器框架主要基于c++20。使用lambda/协程做异步调用，数据定时保存。
 
 ## **依赖库**
 
@@ -270,10 +270,10 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
     Pb::ServerHead head;
     Pb::SSHeartbeatReq heartbeat;
 
-    Session::session_id_t rspSessionId = 0;
+    Session::session_id_t sessionIdRsp = 0;
     Pb::ServerHead headRsp;
     Pb::SSHeartbeatRsp msgRsp;
-    co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, rspSessionId, headRsp, msgRsp);
+    co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, sessionIdRsp, headRsp, msgRsp);
 ```  
   
 **依赖关系图**
