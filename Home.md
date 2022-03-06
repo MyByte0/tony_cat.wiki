@@ -427,9 +427,13 @@ PbPacketLen-PbPacketHeadLen。
 
 ## **数据库设计**
 
-例如游戏业务逻辑复杂，一次操作涉及到多个不同类型的状态变化，数据库读写压力大。需要访问磁盘，产生io，读-缓存，写-合并提交
+业务尽量以key-value这种nosql的形式使用数据库。由于互联网云Mysql分布式的原因，这样的使用方式不会导致不同平台隐式的性能差异，也方便迁移到mongoDB或其他类型数据库。
+
+例如游戏业务逻辑复杂，一次操作涉及到多个不同类型的状态变化，数据库读写压力大。需要访问磁盘，产生io，读-缓存，写-合并提交。  
 
 按照逻辑进行划分业务表，使用ORM，不需要手动维护SQL。LogicServer中的Player数据在使用非const接口去修改时(调用 MutableXXX 函数)，自动做脏标记，在每帧Update时发送脏数据给DBServer， 由DBServer做定时存储。数据库连接数控制。mysql一个client连接一个线程。
+  
+不要使用自增键，可以代码里自己用雪花算法生成唯一int64或string 值。
 
 遍历数据库where key\&gt;last\_max\_key limit 1000，控制拉取数量，一次太多造成client fetch产生隐式网络通信。
 
