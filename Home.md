@@ -1,547 +1,1447 @@
-Welcome to the tony_cat wiki!
+# **系统**
+ 
+linux 惊群效应
+
+accept
+
+epoll\_wait
+
+pthread\_cond\_wait
+
+nginx通过跨进程锁，同时只有一个进行epoll\_wait
+
+一个线程listen，多个worker线程。新连接进来时，listen的线程唤醒 worker，worker被唤醒尝试获取ngx\_use\_accept\_mutex，拿到锁则去accept fd。 
   
-It is a cpp server framework.  
-build with asio, protobuf, tinyxml2, glog. 
-and include a excel to xml/cpp code tool.  
+linux通信 
+socket  
+
+共享内存  
+
+管道  
+
+信号量  
+
+unix域  
+
+netlink   
   
 
+linux内核概述
 
-# **服务器框架**
+system\_call 0x80 :call sys\_call\_table %eax 调用号
 
-## **概述**
+linux0.1 初版实现了 系统调用，移植gcc，编译可执行程序
 
-一个服务器框架主要基于c++20。使用lambda/协程做异步调用，数据定时保存。
+问题查找 dmesg 系统日志，官方bugzilla bug
 
-## **依赖库**
+内核模块进程管理 task\_struct
 
-C++代码的依赖库目前有：
+文件管理
 
-asio网络库
+内存管理
 
-protobuf协议库
+设备驱动
 
-fmt字符串格式化库
+网络 tcp.c, tcp\_input.c, tcp\_output.c
 
-glog日志库
+字符设备，块设备
 
-tinyxml2解析xml配置库。
+Linux一切皆为文件 struct file\_operations
 
-使用python3的脚本进行配置文件代码生成，需要安装openpyxl模块使用。
+printk函数，输出到dmsg里
 
-## **设计思路**
+inmod rmmod 命令
 
-这里以游戏业务为示例。早期的游戏设计思路是玩家是一个类，它有加经验，完成任务，成就以及一系列逻辑方法，这是一个很经典的传统对象&quot;Is A&quot;的设计思路。但是在游戏业务中各个业务有极强的相互逻辑依赖，容易造成逻辑代码混在一起，并且难以整理和分离。
+kmalloc 分配内存物理地址连续，一般用于分配相对小块的内存
 
-现代软件工程演变，组合>继承 原因。继承层次过深、继承关系过于复杂时会影响到代码的可读性和可维护性。很多业务无法清晰定义概念，导致新类在不断继承父类后，出现了一个四不像的类，难以理解。
+vmalloc 虚拟地址连续，但物理地址不一定连续，一般会在物理地址高端位内存
 
-在类的设计过程中，要注意到概念的抽象和复用性。抽象层次多了，虽然看上去耦合性很低，但会导致类之间的关系复杂，架构学习成本高。抽象层次少了，容易造成逻辑重复，代码冗余。两者都会引起开发效率降低。
+copy\_to\_user/copy\_from\_user 用户空间和内核空间之间的拷贝，带安全性检查
 
-我们希望在类的设计时，尽可能保证各个类单向依赖，这样使得UML图简洁直观，逻辑上也清晰易懂。
+共享内存
 
-一个类处理的事情量适当。这里指的是逻辑量，一个类做的事情太少会造成类过多；太多会导致长时间下去业务很难做到低耦合，代码维护困难。
+1.mmap MAP\_ANON
 
-一个类的抽象定义能是有利于人理解的概念。这样会便于更简单的学习和使用，在维护和扩展时，不会过分思考和纠结我我需要在哪个类扩展接口，我需要依赖哪些类需要在哪里找。
+2.shm
 
-用组合的方式来组织逻辑，的每一个基本单元都是一个实体，每个实体又由一个或多个组件构成，每个组件仅仅包含代表其特性的数据，在组件中没有任何方法，方法是在系统里实现和调用。这样比较贴合程序开发思维，代码里造成相互引用和调用比较少，易于理清类之间的依存关系，方便管理。这有些像ECS系统模型，Entity-Component-System（实体-组件-系统）。在游戏服务器中，实体类型比较少，一般也就RoleEntity，BattleRoomEntity，DungeonEntity, SceneEntity,这几类。比如RoleEntity，里面放着MissionAsset，BasePropertyAsset，AchievementAsset。实施逻辑类和状态分离，逻辑系统去桥接需求（包括外部功能需求和内部逻辑抽象），数据类去贴合语言编程。
+相关C++的GC内存管理库：BoehmGC
 
-lambda/协程简化异步逻辑开发，异步
-查询逻辑提供相应的接口，做到低耦合，逻辑不被割裂。lambda好处，不需要对函数调用返回做侵入。协程好处，设计得当，不用考虑闭包指针的生命周期，for循环异步好写（当然lambda也可以封装个SingalAwait类）。
+用户态文件系统
 
-玩家单人逻辑同时只有一个线程处理，串行化处理，多玩家之间共享数据放在第三类服务器。
+linux fuse，使用libfuse开发工具 /dev/fuse
 
-核心问题的考虑：
+可以作filter
 
-CS架构中，客户端和服务器的状态同步问题，实时性，一致性。战斗中全局时钟，状态一致性。影子系统处理客户端延时下的表现和体验问题。
+struct fuseoperations 操作
 
-优化问题排查流程，如何方便的查找线上问题。
+struct stat文件属性
 
-限流，服务器负荷满造成奇怪的现象或集群雪崩。
+分布式文件系统 gfs/hdfs/tfs/fastdfs
 
-消息队列，透明化处理单元，增加消息服务器产生的运维成本。
+操作系统 vfs
 
-社交逻辑，分布式事务一致性问题，幻读如何解决，服务器之间的消息，重试+幂等。
+存储 ext3/ext4/fat32/ntfs  
 
-故障处理，产生节点崩溃或网络分区如何故障恢复，服务器之间的一致性和可用性取舍。
 
-服务治理，集群监控方案，方便的部署流程。
+Linux常见命令
 
-## **模块化管理逻辑**
+上传下载 scp src desc
 
-System在这里我们用module(这里参考的nginx的module)代替。把不同的业务放在不同的module去处理。
+字符查找 grep -c显示行数 -i忽略大小写 -n显示行数
 
-XXXModule继承于ModuleBase，ModuleBase提供虚方法，这些模块和虚方法由ModuleManager管理和调用。
+-v反向选择 -r递归 -Cn显示匹配的前后n行
 
-设计为 BeforeXXX ，OnXXX，AfterXXX 是为了解决不同模块间的初始化顺序依赖问题。
+文件显示 ls -t最近时间 -l显示详细条目 -h可读性显示MB,GB
 
-```C++  
-virtual void BeforeInit() {};
-virtual void OnInit() {};
-virtual void AfterInit() {};
+-n带id和gid
+
+统计内容 wc -l行数 -c byte数 -w字数
+
+负载统计 uptime 显示 时间，系统运行时间，用户数，近1，5，15分钟负载
+
+负载值是表示平均运行队列均值
+
+win/unix换行符转换 dos2unix/unix2dos
+
+字符替换 sed sed &#39;s/原字符串/新字符串/g&#39; g表示全局替换
+
+定时任务 crontab
+
+进程资源 pidstat RES是实际使用的内存，VIRT虚拟内存申请大小，SHR共享内存
+
+内存状况 free buff/cache生产者消费者中的缓冲区，IO/memory写/读缓冲
+
+文件占用 lsof -i:port端口占用 -p pid进程打开的文件 filename 打开文件的进程
+
+处理器情况 vmstat,mpstat
+
+磁盘状况 iostat df -h
+
+目录大小 du
+
+交换区情况 swapon
+
+网卡控制 ifconfig up/down/ip
+
+联通性测试 ping,telnet,mtr
+
+网络工具 nc netcat工具，作TCP/UDP传输。-l port 开启TCP端口 -u UDP
+
+nc -l 9999 \&gt; /dev/null nc 192.168.1.1 9999 \&lt; /dev/zero
+
+tcpdump -D网卡设备 -i eth0抓取eth0报文
+
+src,dst ip,tcp,udp port, portrange, -x
+
+查看端口开放 nmap
+
+查看网卡配置 ethtool
+
+进程调用栈 pstack
+
+系统调用 strace
+
+性能监控 nmon
+
+其他监控pmap 进程内存 glances
+
+git rebase -i 对commit但未push进行整理  
   
-virtual void BeforeStop() {};
-virtual void OnStop() {};
-virtual void AfterStop() {};
 
-virtual void BeforeUpdate() {};
-virtual void OnUpdate() {};
-
-virtual void OnLoadConfig() {};
-virtual void AfterLoadConfig() {};
-```
-
-使用自己的Module时需要在ServerApp类内去注册到ModuleManager内。由ModuleManager调用。在初始化时，首先通过REGISTER\_MODULE去注册各个模块，注意各个模块的注册顺序，注册的顺序决定的模块被调用的顺序。被依赖的模块在前面注册，如公用的LogModule最先注册，NetPbModule依赖NetModule， 所以先注册NetModule，再注册NetPbModule。RpcModule又依赖于NetPbModule中的protobuf协议解析，所以RpcModule放在NetPbModule之后注册。
-
-在初始化时会以BeforeInit，OnInit，AfterInit顺序进行调用，主要是用来进行模块自身初始化，如网络连接，mysql，redis初始化，注册玩家事件监听函数等等。
-
-然后会调用OnLoadConfig 和 AfterLoadConfig，可以进行读取配置并转换为模块自身逻辑形式，配置的逻辑安全检测。在热更新配置时(使用USR1信号或通过gm服务去做热更新配置)也会调用OnLoadConfig 和 AfterLoadConfig。
-
-在进程接下来运行时，会以帧的形式定期执行BeforeUpdate和OnUpdate，目前写死20帧每50毫秒一次，后面可以改成读配置修改。这个帧Update主要是做服务器自身做缓存优化和一些逻辑处理需要，如减少系统调用，AI行为驱动，玩家数据修改的持久化做批量提交。
-
-通用配置放在XmlConfigModule，网络处理放在NetModule，日志放在LogModule处理，网络协议处理放在 NetPbModule / NetHttpModule，rpc请求放在RpcModule处理，数据库访问有RedisModule/MysqlModule。注意，除特殊的LogModule提供日志接口比较特殊，其他的模块均没有使用单例，方便多实例扩展。
-
-服务器正常shutdown时会以注册顺序的反序，调用BeforeStop，OnStop，AfterStop。需要处理如日志的持久化，DB modify的同步，网络包的发送和断开连接，以及各个资源的释放。
-
-在业务逻辑方面，如玩家登陆登出心跳重连放在 RoleControlModule，玩家等级名字等基础信息放在 RolePropertyModule处理，任务放在RoleMissionModule处理。不同的业务模块之间用RoleEventModule进行脱耦。业务模块间进行通信和触发其他业务模块的动作，如升级触发任务和解锁，任务模块和解锁模块在自己的模块初始化注册监听玩家升级事件，当然一般会有一个ConditionModule处理达成条件，如玩家等级达到，关卡达成之类的。
-
-类的定义内，使用 XXXModule\* m\_pXXXModule = nullptr; 定义,头文件使用前置声明解决头文件相互依赖问题和优化编译效率。
-
-## **线程和异步模型**
+# **网络**  
   
-根据经验，一般服务器的场景，控制逻辑一般业务复杂，但执行时间不长，很多业务比如压缩，网络收发，其他io操作耗时长，并且业务顺序依赖关系简单，可以交由子线程去处理。  
+事项  
   
-简单耗时任务放在io线程+sharding，分布式一致性算法保证数据同一时刻只能在一个服务上操作。服务器能够方便的水平扩展。水平扩展后的瓶颈：不同服务交互，节点一致性名字信息同步的性能损耗会超出增加节点带来的收益。  
+SIGBUS 可能发生在 "int32_t num = static_cast<int32_t*>(data)", 可用memcpy替代
+可通过拿到数据指针并拷贝原有数据并修改，然后替换原有指针，来减少多线程下的竞态空间大小
+多线程下使用linux下的thread_local基本没有额外性能开销
+如果文件描述符达到限制，在accept时造成cpu负载100%在level_trigger
+writev()/readv() 可以使用多个不连续的内存块应用缓存数据,有效减少系统调用
+TCP可能产生本地ip地址和端口与目的相同，造成自连接现象
+关于多网络连接调优,linux-kernel-tuning-for-c500k
+注意/proc/sys/vm/zone_reclaim_mode为1时,会发生numa node在内存充足时从磁盘swap
+用fork，要处理sigchld，防止僵死进程。在信号处理中while(waitpid)，信号处理函数执行过程出现新的信号不会排队。
+系统调用返回eintr，是由于在系统调用时出现信号中断
+fork后，不用的文件描述符记得close掉，避免资源泄露
+accept前连接终止，继续accept下个连接即可
+close引用技术减一，减到零触发FIN。shutdown直接触发FIN，SHUT_RD应用层会丢弃剩余读缓冲区数据，SHUT_WR当前写缓冲区会发送完,并发送FIN
+SO_LINGER开启，close会丢弃发送缓冲区数据。会避免TIME_WAIT，但在2MSL内同一对端地址连接问题
+linger close调用会等待fin被对方返回确认后，函数返回
+套接字缓冲区大小设置限制tcp窗口大小。必须要在建立连接前设置值生效，在connect和listen前设置
+udp没有发送缓冲低水位概念
+tcp一对一，udp可以做到一对多，UDP调用connect可以关联地址和端口，SCTP也可以一对多关联
+epoll kqueue,相对于 poll select,将描述符集合状态维护放放到了接口里面
+可以通过unix域跨进程传递描述符
+超级守护进程inetd，配置后作为端口监听，并通过重定向输入输出描述符，fork启动处理程序去执行
+syslog，unix自己的日志服务
+recvmsg/sendmsg 可以通过msghdr，更多选项配置处理
+UDP和原始IP支持多播
+udp可使用广播，不允许分片。广播会使子网所有主机处理数据包，即使不参与广播应用
+udp没有建立和断开连接，，两个分组就能解决一对请求应答，tcp需要约20个。udp最小事务处理时间比tcp少一个RTT，有广播和多播功能。tcp有正面确认，丢失重传，窗口流量控制，慢启动和拥塞控制。
+sctp在消息包过大时会收到不完整的报文
+sctp相比tcp，支持多宿；并行传输多个数据元素，消除头端阻塞；基于消息发送，保持应用层消息边界；提供无序消息服务；没有紧急数据和半关闭状态；通过应用层修改传输配置参数；基于流通信的程序应用tcp.
+紧急数据到达会产生SIGURG信号，数据放入单字节带外缓冲区，此缓冲区旧数据会被丢弃。若开启SO_OOBINLINE，数据留在套接字缓冲区内，SO_OOBINLINE需要在监听套接字上设置而不是accept后，因为可能在accept之前收到紧急数据
+带外标记发送会忽略掉窗口限流发送到接收方，但是前面有未接收数据，接收带外标记数据返回EAGAIN/EWOULD_BLOCK。
+带外标记用途如rlogin，使用紧急数据指针来丢弃未处理排队数据
+fd产生的信号处理需要事先通过fcntl函数F_SETOWN参数设置属主。
+线程私有数据由线程信息上的pkey数组维护，在pthread_create_key时分配一个index
+raw_socket可由应用去构造基于ip层上的数据包
+fork后对同一listenfd监听，产生惊群，唤醒所有listen进程，由先执行的进程成功accept
+BPF(BSD) SOCKET_PACKET(linux) 作为分组过滤器，典型应用tcpdump。libcap提供跨平台接口
+IP_HDRINCL选项用来自己组ip包头
+
+
+  用户态协议栈
+
+普通流程： 1.从网卡copy到内核协议栈
+
+2.从内核协议栈copy到应用程序
+
+绕过内核拷贝： 用户态协议栈
+
+netmap 通过mmap实现，其他pf ring,libcap, raw socket
+
+linux最开始有 select/poll。
+
+为了解决C10K引入了epoll，对io数量和拷贝进行优化。
+
+应对场景io集合数量多，但是只有少量io就绪。
+
+--\&gt;选用数据结构
+
+hash: 空间扩展不方便
+
+btree:节点块存储，树的深度小，空间利用率差，访问存储次数少
+
+rbtree:增删改速度快
+
+rbtree+list epoll选用的数据类型，可达到百万io
+
+C10M：
+
+内存：单个连接8K --\&gt; 10M 个连接，80G内存
+
+CPU：单核处理50K IOPS --\&gt; 10M IOPS，200核
+
+网卡
+
+操作系统：用户态协议栈，绕过内核
+
+应用程序
+
+TCP/IP
+
+连接：
+
+![](RackMultipart20220414-4-e42s7n_html_d6eb8576fefd05f5.png)
+
+往返时间延时rtt: rtt = 0.9\*old\_rtt+0.1\*cur\_rtt
+
+net.core.netdev\_max\_backlog 网卡到内核的队列长度
+
+net.ipv4.tcp\_max\_backlog 半连接队列长度
+
+net.ipv4.tcp\_syn\_retries SYN重试次数
+
+net.ipv4.tcp\_synack\_retries 服务器返回SYN+ACK重试次数
+
+Net.ipv4.tcp\_abort\_on\_overflow 全连接队列满后，决定响应方式
+
+用netstat -s |grep LISTEN查看是否满
+
+/proc/sys/net/net/net/core/somaxconn 修改 send-Q队列大小，在LISTEN里是连接队列
+
+拥塞窗口cwnd: 超时时缩小窗口大小
+
+断开：
+
+![](RackMultipart20220414-4-e42s7n_html_2f3ec3be524fd570.png)
+
+处于FIN\_WAIT2，长时间未收到fin，不会中止。
+
+出现CLOSE\_WAIT，是因为自己没有调用close。
+
+当fin和ack合包，变成三次挥手。
+
+当在FIN\_WAIT1时先收到了fin，状态变为 CLOSING
+
+TIME\_WAIT状态是为了我防止最后一次ACK的丢失，B未收到重发fin，此时A将没有接收方。可通过REUSEPORT设置时间。
+
+![](RackMultipart20220414-4-e42s7n_html_d8e21c956e8876d5.png)
+
+epoll
+
+![](RackMultipart20220414-4-e42s7n_html_c279cb6968b8f7bb.png)
+
+epoll\_create:
+
+1. 分配一个eventpoll
+2. init红黑树
+
+epoll\_wait:
+
+把就绪队列的数据copy出来
+
+在数据块比buffsize大时，一般用LT，小时用ET。
+
+listenfd用LT。
+
+socket\_buffer 协议栈
+
+sk\_buffer 网卡
+
+![](RackMultipart20220414-4-e42s7n_html_69a683ebb703f18e.png)
+
+rx\_buf tx\_buf
+
+struct net\_device 网络设备信息
+
+UDP和KCP
+
+可靠传输设计： ACK，重传，窗口，序号，重排
+
+udp：无连接不可靠一对一，一对多，多对一，多对多
+
+面向报文首部开销8字节实时应用
+
+tcp：面向连接可靠(流量和拥塞控制) 一对一通信
+
+面向字节流首部20-80字节可靠传输应用
+
+KCP：
+
+TCP超时重传RTO是2倍。KCP的RTO是1.5倍
+
+TCP从丢的包开始全部重传。KCP重传真正丢的包
+
+KCP快速重传，不用等待超时
+
+TCP为充分利用带宽，延时ACK发送，RTT较大。KCP可配
+
+ARQ自动重传，TCP用UNA(此编号前所有包已收到)，导致全部重传，ACK丢失成本较高。KCP可用ACK (该编号已收到)
+
+非退让流控，KCP正常模式同TCP一样用公平退让法则。发送窗口由发送缓存大小，接收缓存大小，丢包退让和慢启动。发送及时性高的小数据时可配置跳过后两步，仅用前两项控制发送频率
+
+Dpdk环境
+
+把CPU --(中断)-- 队列 -- 网卡 对应。网卡并行处理数据。
+
+![](RackMultipart20220414-4-e42s7n_html_9c2e15ceb2921904.png)
+
+多队列网卡配置： /etc/\*.vmx 由e1000修改为vmxnet3
+
+系统启动参数：
+
+/etc/network/interfaces
+
+/etc/default/grub
+
+物理机default\_hugepages=1G hugepagesz=1G hugepages=20 isolcpus=0-7
+
+虚拟机default\_hugepages=1G hugepagesz=2M hugepages=1024 isolcpus=0-2
+
+huge page配置： /etc/sysctl.conf
+
+查看系统是否多队列网卡: cat /proc/interrupts
+
+isofcpus
+
+编译DPDK
+
+设置 DPDK 的环境变量:
+
+# export RTE\_SDK=/home/dpdk
+
+# export RTE\_TARGET=x86\_64-native-linux-gcc
+
+执行 /usertools/dpdk-setup.sh
+
+show port info 0
+
+编译 make
+
+Kni 运行： ./build/kni -l 4-7 -n 4 -- -P -p 0x3 -m --config=&quot;(0, 4, 6),(1, 5, 7)&quot;
+
+nginx config: affinity worker\_cpu\_affinity 000007
+
+kin\_alloc 生成虚拟网卡 veth0
+
+kni：内核网卡接口
+
+相比mmap，mmap依旧借助内核调度  
   
-业务逻辑：业务处理使用单线程模型，所有通过其他线程异步查询和访问逻辑的回调都会在主线程执行，在OnMessageHandle中的代码无需考虑线程安全问题，简化了逻辑代码编写。实际上主线程可以使用多线程+ThreadLocal进行逻辑编程，玩家单人线请求处理串行化，任务线程按用户id固定分配，解决时序问题。战斗服会考虑业务压力使用多线程业务编程。   
-    
-网络处理：accept放在NetModule一个线程中处理，网络包的收发放在NetModule的线程池中处理。  
+  网络环境
+
+/proc /sys /net
+
+ulimit
+
+net\_ipv4.ip\_local\_port\_range 2000 65000
+
+server主动断开，不断地timewait，这些都会被conntrack跟踪记录，nf\_conntrack\_max默认65536，可配置大小。  
+
   
-数据库：RedisModule和MysqlModule内通过线程池处理数据库查询，使用ThreadLocal放置非线程安全数据库句柄。提供的回调查询/协程接口供业务方调用，在子线程查询完会返回到主线程给业务调用方。  
+# **设计**
   
-线程池由各个Module管理，不需要某个服务不去注册这个Module，就不会分配相关的线程。  
+  限流
+
+1. 计数器
+
+++counter \&lt; N ，有固定窗口计数器，1秒内超过N会拒绝掉。
+
+1. 滑动窗口计数器
+
+计数分段，按段的和限流。更加平滑，消除毛刺。
+
+1. 漏斗
+
+把计数超过N的放到桶中缓冲，如果客户端可以接受3秒，可设置大小3N。
+
+1. 令牌桶
+
+要拿到令牌才会服务。相比漏斗，可以控制令牌生产速率，动态缓冲大小。
+
+ID生成
+
+雪花算法生成id速率有限
+
+UUID 有重复可能
+
+负载均衡
+
+基于应用层 ngnix
+
+传输层 haproxy
+
+网络层 lvs
+
+数据链路层 F5  
   
-各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个Mysql线程来处理数据库读写，等等。具体数值可以进行压测调优。
+连接池的设计
 
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/thread_pro.png)
+重连
 
-## **常用模块介绍**
+连接次数统计
 
-**基础模块**
+峰值连接数量
 
-**LogModule**
+超时，阻塞，非阻塞
 
-日志模块，提供日志输出接口，被其他所有模块调用。使用libfmt进行格式化处理，可以不用关心格式化参数的数据类型，使用比较方便也不容易出错，性能也比c format的格式化好不少。此库也已加入到c++20 stl 标准。
+druid poll
 
-注意 LOG_FATAL 会让服务器宕机。一些服务器启动必要性的逻辑可以用这个日志。
+线程对应连接
 
-```C++
-LOG_DEBUG();
-LOG_INFO();
-LOG_WARN();
-LOG_ERROR();
-LOG_FATAL();
+1. 线程 --\&gt; 任务 --\&gt; 获取连接，处理任务，归还连接
+2. 线程 --\&gt; 任务 --\&gt; 获取连接，处理一半，等下次执行
 
-// for example:
-std::string str;
-int32_t n = 0;
-uint64_t ln = 0;
-std::vector<int> v = {1, 2, 3};
-LOG_INFO("test log string:{}, int:{}, big int:{}, vector:{}", str, n, ln, v);
-```
+新任务 --\&gt; 获取连接
 
-**NetModule**
+动态回收连接:定时/触发，循环检测连接归还。
 
-基础网络模块，提供端口监听，网络连接管理和收发网络包的逻辑。可提供给PbNetModule，HttpNetModule，UdpNetModule使用。
+临界区时间短使用spinlock，导致线程阻塞切换
 
-NetModule使用单独一个线程去进行监听端口和accept，内部维护一个线程池，将新建立的连接与一个线程绑定起来，数据的读写，Pb协议的序列化都在这个session绑定的线程处理，这样减少了逻辑线程的CPU处理工作量。
+临界区时间长使用mutex，减少线程切换耗时
 
-**XmlConfigModule**
+简单的数值加减使用atomic，适用于简单操作，性能好  
 
-基础配置模块，存放其他基础模块需要的配置信息。
 
-在tools/Excel下存放gen.sh和gen.py脚本，可通过excel生成C++解析配置代码和对应的xml文件。以ServerList为例，在ConfigModule头文件添加
+异步设计流程：  
 
-```C++
-DEFINE_CONFIG_DATA(ServerListConfigData, "../../config/xml/ServerList.xml");
-```
+1. 初始化上下文环境 init\_context
 
-和源文件中添加代码
+pthread\_create epoll\_create
 
-```C++
-if (false == LoadServerListConfigData()) {
-    LOG_ERROR("LoadServerListConfigData false.");
-    return;
+2. 释放 uinit\_context
+
+pthread\_cancel close
+
+3. 提交 commit
+
+socket connect protocol send epoll\_ctl
+
+4.回调 callback
+
+epoll\_wait recv  
+  
+  nginx
+
+http --\&gt; nginx: fastcgi,tomcat --\&gt; spawn-fsgi,tomcat处理逻辑
+
+upsteam 网络数据接收，转发，负载均衡
+
+handler 请求处理
+
+filter 返回过滤
+
+http request--\&gt;nginx.ngx\_http\_fastcgi\_module--\&gt;spawn-fcgi:调用fastcgi逻辑程序
+
+fastcgi:不会每个请求创建一个进程
+
+spawn-fcgi:进程管理，代理fastcgi。spawn-fcgi需要另外启动。
+
+nginx打包成cgi.record与fastcgi交互。
+
+fastcgi重定向stdin，stdout作为请求的输入和反回。
+
+正向代理：对客户端负责，代理客户端
+
+反向代理：对代理的服务器负责，代理服务器
+
+agent在代理对象的内部，proxy与被代理对象相对独立
+
+slab: 在nginx中多进程共享内存的组织方式，
+
+使用链表，slab(linux)。  
+  
+  web服务器设计
+
+fastcgi
+
+client --\&gt; nginx --\&gt; cgi process --\&gt; mysql
+
+处理操作系统相关环境业务
+
+Openresty + lua
+
+client --\&gt; nginx openresty --\&gt; mysql
+
+内部量小的业务，性能要求不高
+
+java/python/golang 处理复杂业务
+
+client --\&gt; nginx --\&gt; web servers --\&gt; mysql
+
+1.项目需求理解
+
+2.产品 --\&gt; 可用的技术方案。mysql表如何建。 tomcat,nginx,redis,memcache的选择。业务逻辑部分，确定主要接口。
+
+3.性能测试找出瓶颈
+
+4.上线部署 Docker，服务可用，对客户端的影响。
+
+mysql，redis服务。监控服务zabbix，open\_falcon。
+
+开发过程：简单可用，逐步优化。
+
+模块衔接，简单实用，降低上手成本。
+
+多核开发
+
+一．多进程隔离性好，统一(数据同步)性差。
+
+通信方式：socket，共享内存，管道，信号量，unix域
+
+解决方式：
+
+1.消息队列强调通知，最终一致性
+
+ZeroMQ 推拉，请求回应，监听发布。
+
+解决协议问题，断线重连，进程启动顺序，负载均衡，数据同步问题
+
+2.rpc 强一致，强调处理结果
+
+3.zookeeper 服务协调
+
+解决配置项管理，集群管理，统一命名，状态同步，分布式锁
+
+二．多线程隔离性差，统一性强
+
+消息队列，pipe，锁
+
+三．协程
+
+并发模型
+
+actor erlang语言，skynet框架
+
+csp golang语言
+
+actor 注重处理单元，发送时知道对方是谁。
+
+erlang语言层面抽象出进程概念
+
+1. 用于并行计算
+2. actor是最基本的计算单元
+3. 基于消息计算
+4. actor相互隔离，通过消息进行沟通
+
+![](RackMultipart20220414-4-e42s7n_html_694274b45f403aec.png)
+
+csp 注重消息传送方式，不关心谁发送的，谁接受的
+
+go语言代表的goroutine
+
+1. 使用channel进行收发消息
+
+![](RackMultipart20220414-4-e42s7n_html_22cd7e2d5708421.png)
+
+线程池+队列简单的负载均衡
+
+actor 功能+热点 划分  
+  
+
+# **编程**  
+  程序分析工具
+
+valgrind memcheck
+
+gperftools
+
+gdb
+
+attach, detach, quit
+
+core\_dump路径： /etc/sysctl.conf kernel.core\_pattern=...
+
+gdb until n 执行到第n行
+
+watch address 地址内存值修改时停下
+
+display 单步时显示最新值
+
+打印长度修改为不限制 set print elements 0
+
+锁定当前线程 set scheduler\_locking on
+
+多进程fork时跟踪子进程 attach/set follow\_fork child  
+  
+  
+  模板参数如果是按值传递的，那么相应的模板类型会 decay
+
+推断指引（Deduction Guides）
+修正已有的模板参数推断规则。
+Stack( char const*) -> Stack<std::string>;		// since C++17
+
+
+非类型模板参数是有限制的。通常它们只能是整形常量（包含枚举），指向
+objects/functions/members 的指针，objects 或者 functions 的左值引用，或者是 std::nullptr_t
+（类型是 nullptr）。
+浮点型数值或者 class 类型的对象都不能作为非类型模板参数使用
+
+template<auto Val, typename T = decltype(Val)>
+T foo();					// since C++17
+
+折叠表达式
+
+// define class that combines operator() for variadic base classes:
+template<typename… Bases>
+struct Overloader : Bases…
+{
+using Bases::operator()…; // OK since C++17, use base class function define
+};
+
+
+零初始化，可对内置类型初始化
+template<typename T>
+void foo()
+{
+T x{}; // x is zero (or false) if T is a built-in type
 }
-```
 
-即可使用此配置，无需手动写配置解析代码。
-
-excel文件定义示例：
-
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/excel_config.png)
-
-对于列而言，第一列统一名字为 Id ，并且不可重复。
-
-第一行为空，后续可用来标识此服务器和客户端是否使用该字段。
-
-第二行用作字段注释，对程序而言无异议。
-
-第三行标识字段类型，目前支持的类型有：
-
-```Scheme
-'int32' 
-'int64' 
-'string'
-'date' 
-'[int32]'
-'[int64]'
-'[string]'
-'[date]'
-'[{int32,int32}]'
-'[{int32,int64}]'
-'[{int32,string}]'
-'[{int64,int32}]'
-'[{int64,int64}]'
-'[{int64,string}]'
-'[{string,int32}]'
-'[{string,int64}]'
-'[{string,string}]'
-```
-
-基础类型有int32，int64，string，date，其中date格式为 2020-12-12 15.00.00 这样。
-
-复合类型 [] 包裹为数组，分隔符为英文冒号 &#39;:&#39; ，例如 32:74:954 。
-
-复合类型[{}]包裹为字典，元素分割符号 &#39;|&#39; ，key-value分隔符为 &#39;:&#39; ，例如a:1001|b:1002|c:1003|d:1004 。
-
-**NetPbModule**
-
-处理protobuf网络包的读写。内部主要依赖NetModule，对NetModule进行一定的封装，提供protobuf协议的封装，接收和发送。
-
-使用Update函数去做批量提交协议包。一般业务做消息驱动时，会出现一个Request过来，服务器不仅会返回respond，还会附加一些通知消息，如抽奖可能会产生：钻石减少通知，物品变更通知，成就达成通知，如果按帧Update来处理，在Update内去处理玩家请求包，然后在发送SendPacket时加到消息发送队列中，在其他模块Update时，去一次性发送多个包，只调用一次write系统调用，优化网络性能。根据我之前的项目来看，就这一项优化可以让pps提升1.5倍+。
-
-NetPbModule的具体protobuf协议定义见网络协议部分。
-
-使用：
-
-```
-// 注册网络事件
-    m_pNetPbModule->RegisterHandle(this, &ServiceGovernmentModule::OnHandleSSHeartbeatReq);
-    
-// 回包
-    Pb::SSHeartbeatRsp msgHeartbeatRsp;
-    m_pNetPbModule->SendPacket(sessionId, head, msgHeartbeatRsp);
-    
-// 函数原型
-    // 普通回调函数
-    void OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatReq& heartbeat);
-    // 协程回调函数，注意传入参数不带引用是为了考虑传入参数生命周期问题
-    CoroutineTask<void> OnHandleSSHeartbeatReq(Session::session_id_t sessionId, Pb::ServerHead head, Pb::SSHeartbeatReq heartbeat);
-```
-
-注意在业务逻辑代码编写的过程中，OnHandleXXX 注册事件函数内必须要看的到SendPacket返回给客户端，包含异步流程可以用匿名函数或协程，不能让逻辑散开，否则导致代码混乱并且难以维护。
-
-SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问题排查。
-
-**ServiceGovmentModule**
-
-此模块提供对服务器集群管理逻辑，包括一致性的命名服务，对其他服务节点的可见性，以及服务节点之间连接，重连处理。提供了查找其他服务节点的连接sessionId，来对其他服务器进行通信和请求消息。
-
-现在先采用静态hash，后面会改成redis/zookeeper定位服务。
-
-**RpcModule**
-
-对服务器提供Rpc请求接口，可使用匿名函数/协程来访问其他节点的接口，使得逻辑处理在一个函数体内，逻辑连续清晰。使用示例：
-  
-异步接口：  
-```C++
-    Pb::ServerHead head;
-    Pb::SSHeartbeatReq heartbeat;
-    heartbeat.set_req_time(time(nullptr));
-    m_pRpcModule->RpcRequest(nSessionId, head, heartbeat, 
-      [](Session::session_id_t sessionId, Pb::ServerHead& head, Pb::SSHeartbeatRsp& heartbeat) {
-        // dosomething here
-        LOG_INFO("server heartbeat request success on session：{}", sessionId);
-    });
-```  
-  
-协程接口：  
-```C++  
-    auto nSessionId = stServerInstanceInfo.nSessionId;
-    Pb::ServerHead head;
-    Pb::SSHeartbeatReq heartbeat;
-
-    Session::session_id_t sessionIdRsp = 0;
-    Pb::ServerHead headRsp;
-    Pb::SSHeartbeatRsp msgRsp;
-    co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, sessionIdRsp, headRsp, msgRsp);
-```  
-  
-**依赖关系图**
-
-基础模块的依赖关系如下图，其中LogModule特殊，被所有模块所依赖：
-
-![](RackMultipart20220120-4-fzpuhf_html_e9e6971abd8fb6d6.png)
-
-**服务节点模块**
-
-**LogicXmlConfigModule**
-
-逻辑服务器的配置文件，实现类似于XmlConfigModule。同理还有 BattleXmlConfigModule 等等。
-
-配置定义为excel文件，使用gen.sh和gen.py脚本生成代码和配置。
-
-**PlayerControlModule**
-
-在逻辑服务器上，处理玩家登录，重登，踢人，断线等控制逻辑。
-
-**PlayerDataModulede**
-
-包含所有获取玩家数据的接口，使用MutableXXX接口可修改数据，并且在 PlayerDataModule内会隐式做脏标记，并在Update时将更改状态通知给客户端，还有脏数据同步给DBServer，让DBServer定时存储。还有接口GetXXX只读数据。注意在业务中对其他模块的数据读取，在其他模块提供接口去调用，而不是PlayerDataModulede去调用。例如我需要获取玩家的任务完成情况，要调用m\_pPlayerMissionModule-\&gt;GetMissionStatus(PlayerData, missionId)获取，而不是直接访问PlayerDataModule去拿任务表里的信息。这样做的好处是，如果任务系统有改动（例如任务数据容器类型改变，链式任务只记录当前的任务），或者有隐含的其他判定逻辑（例如包含每日任务的刷新，或者限时任务的失效），不会使业务侵入到调用方。
-
-MutableXXX如需要分级的脏标记，可返回一个代理类。
-
-**PlayerEventModule**
-
-对于不同逻辑模块相互调用，调用者不关心返回值，使用PlayerEventModule发送信号，让需要关心这个信号的模块调用m\_pPlayerEventModule注册监听接口，减少模块之间的耦合。例如PlayerBasePropertyModule处理加经验和升级，如果升级，有如下代码：
-
-```C++
-EventPlayerLevelUp stEventPlayerLevelUp;
-stEventPlayerLevelUp.before_level = nOldLevel;
-stEventPlayerLevelUp.current_level = nNewLevel;
-m_pPlayerEventModule->SendEvent(playerData, stEventPlayerLevelUp);
-```
-
-**PlayerConditionModule**
-
-逻辑服逻辑判定模块，让各个业务逻辑脱离耦合性，减少相互调用。业务可能逻辑非常多，而且变化频繁，一般会有一个PlayerEventModule和PlayerConditionModule去处理判定逻辑，可提供给引导系统，任务系统，成就系统，活动系统，剧情系统，邮件系统，场景事件系统使用。
-
-条件系统一般由策划去配置达成条件放在引导系统，任务系统，成就系统，活动系统等等中，这些系统可以调用条件系统的接口去解析字符串条件，然后注册条件监听回调函数，条件达成时回调函数去改变状态，向客户端发通知去同步状态。条件一般配置为：
-
-```C++
-"PlayerLevel>=5 & E RoleMood > 6"      // 玩家5级以上，并且存在角色心情值大于6
-"(PlayerLevel>=10 & TaskIdFinish=100343) | (AchievementIdFinish=104534)" // 玩家10级并且100343任务完成 或者 成就104534达成
-"(DungeonIdFinish=12341 | DungeonIdFinish=12342) & DungeonEvaluate >5 & Times >=3"   //玩家刷图ID 12341或 12342  评价超过5 的次数大于等于3次
-```
-
-有符号 !(非) , E (存在) ,A (任意) 三个修饰条件。
-
-各个业务模块会去注册自己相关逻辑的映射数值函数，条件模块会通过条件关键字类型会去查找需要监听哪些触发事件，关系符号 = ,\&gt;,\&gt;=,\&lt; ,\&lt;= 和比较值会去查早或生成相应关系运算容器(unordered\_map,map)并放入其中，在事件触发时条件模块判定达成会触发回调。
-
-通过这个模块做到大大简化代码设计，还可以做到逻辑条件热更新。会发现在开发的中后期，大部分需求只用改配表配置的条件就能实现了。
-
-## **网络协议**
-
-使用的通讯协议为protobuf3，便于扩展和兼容升级。
-
-文件放在protocol路径下。pb\_gen\_code.bat/pb\_gen\_code.sh脚本可生成协议代码。
-
-**protobuf协议的组装**
-
-网络协议按照报文包的形式进行组装，大端网络传输，转化为小端系统(服务器和桌面x86,苹果安卓arm均是小端)需要SwapUint32翻转字节。含义具体如下图：
-
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/net_pb_net.png)
-
-NetPacketData前面固定12字节大小。
-
-第一个是4字节无符号代表PbPacketData的数据长度PbPacketLen。
-
-第二个是4字节无符号代表对PbPacketData的数据CRC检验PbPacketCrcCode。
-
-第三个是4字节无符号代表包类型ID，其中客户端协议号小于0x40000000，服务器之间的消息ID从0x40000000开始。
-
-第四个是PbPacketData，里面按顺序划分为PbPacketHeadLen，PbPacketHead，PbPacketBody。
-
-PbPacketHeadLen是PbPacketHead的长度，PbPacketBody的长度等于
-
-PbPacketLen-PbPacketHeadLen。
-
-服务器与客户端协议PbHead为Pb::ClientHead的序列化，包体定义msgid表示自身协议号。
-
-服务器与服务器之间的PbHead为Pb::ServerHead的序列化，包体定义msgid表示自身协议号。
-
-注意msgid的定义，请求包号1为基数，返回包号为偶数，通知消息包号为偶数。这样可以后面方便做弱网络下的客户端重连优化。
-
-这里将通用性的部分放在PbHead里面，把逻辑相关部分放在PbBody内。
-
-1. 可以减少协议中冗余数据的重复定义。
-
-1. 对于某些服务，如GateServer，RouterServer的功能，绝大部分的网络包的PbBody是不需要解析的，可以做到对通用的包只进行有效性检查和转发，减少代码维护量。这里可以参考ClientPbModule的功能。
-
-## **服务节点模型**
-
-如下图，其中Redis被大部分服务所访问，连接线省略掉。
-
-![](RackMultipart20220120-4-fzpuhf_html_e6461aec6a396480.png)
-
-**GateServer**
-
-处理客户端连接，判定消息类型有效性，转发消息到逻辑服务器，处理玩家登陆验证，踢人等少量控制逻辑。
-
-服务器故障时导致玩家断线重连。
-
-**LogicServer**
-
-维护玩家单人线逻辑，缓存玩家数据，玩家需要持久化的数据用protobuf定义和访问。登录后LogicServer从DBServer拉去玩家数据后缓存到逻辑服，此后玩家数据和状态以逻辑服务器为准。如果出现非本逻辑服的故障，以此逻辑服务器数据为准并尽可能对用户提供服务，做数据最终一致性保证。
-
-服务器故障时，最多会丢失一帧(大约几十毫秒)的数据。与客户端做了协议窗口的逻辑，低活跃玩家无故障感知。
-
-**DBServer**
-
-做Mysql服务的代理，并且做玩家数据定时存储的逻辑。
-
-在玩家请求消息时，会在LogicServer Update时去处理和改变内存状态，然后按帧去提交脏数据到DBServer，DBSever缓存维护脏数据状态，并且以5分钟定期去将数据事务性的写Mysql。此时按帧Update时提交的好处是保证玩家操作的完整性，以及减少网络包传输数量。
-
-比如一个玩家去充值，会去标志玩家一笔充值的数据状态，增加钻石或礼包，还可能会完成一个充值成就(如首次充值，或者充值金额达到xx)。LogicServer代码会在一个消息处理函数去修改内存状态，包括充值信息，背包，成就三个不同的状态，在这个消息处理完成后，Update时会把这个玩家变更数据以一个消息包发送到DBServer去，DBServer会去定期存储(对于玩家充值这种重要资产变更，要去做sync立即存到Mysql中)，此事务保证在有网络崩溃或服务不可用的时候，要么玩家充值状态，背包和成就数据会写入数据库，要么这几个状态都没写进数据库。这样保证玩家的数据的逻辑一致性，在玩家充值资产确保写入数据库后会返回给外部平台中心，若此时宕机充值会重新发过来，由于充值完ID会记录到玩家状态上，此时之前没成功持久化会从新开始充值资产变更和触发逻辑，若持久化成功则不会重复充值，这样保证了充值消息的幂等。同理还有玩家任务1和成就2都是打一种怪，出现两个系统计数不一致的奇怪现象。等等。
-
-**RouterServer**
-
-做全局命名服务，保证单个服务节点对整个服务集群的一致性。可使用etcd/zookeeper保证一致性，或者简单一点用静态哈希但可用性会差点。
-
-对外接口：让其他服务节点注册服务，以及根据其他节点发来的key转发消息包。
-
-注意其他的Server在发现和RouterServer断开连接时需要停止对外服务，防止闹裂。如果是像LogicServer这种有状态服务，还需要立即让自己的数据其持久化。
-
-在RouterServer达到一半数量故障后，停止对外服务。
-
-**BattleServer**
-
-处理副本，战斗，房间的逻辑。消息通过LogicServer转发。需要网络优化，考虑战斗同步消息不通过LogicServer，与客户端udp传输，或考虑KCP，QUIC等解决方案。
-
-战斗场景产生性能瓶颈，使用线程池拆分低状态耦合的业务。
-
-故障后，副本和战斗丢失，玩家被踢出战斗，需重新新建副本。房间逻辑做了可用性保证，状态全部缓存在了redis，可由RouterServer重新定位一个服务器继续后续服务。
-
-实体和组件之间在设计时需要做到单向包含的关系。如果产生相互引用和依赖，会造成类之间的关系耦合，逻辑复杂。
-
-**SocialServer**
-
-处理社团，好友以及多人交互逻辑。定期全服性结算会选中一台SocialServer处理。
-
-故障后，可由RouterServer重新定位一个服务器继续提供服务。
-
-**GMServer**
-
-处理平台SDK充值，GM管理和全局GM事件。
-
-故障后，可由RouterServer重新定位一个服务器继续提供服务。
-
-## **数据库设计**
-
-业务尽量以key-value这种nosql的形式使用数据库。由于互联网云Mysql分布式的原因，这样的使用方式不会导致不同平台隐式的性能差异，也方便迁移到mongoDB或其他类型数据库。
-
-例如游戏业务逻辑复杂，一次操作涉及到多个不同类型的状态变化，数据库读写压力大。需要访问磁盘，产生io，读-缓存，写-合并提交。  
-
-按照逻辑进行划分业务表，使用ORM，不需要手动维护SQL。LogicServer中的Player数据在使用非const接口去修改时(调用 MutableXXX 函数)，自动做脏标记，在每帧Update时发送脏数据给DBServer， 由DBServer做定时存储。数据库连接数控制。mysql一个client连接一个线程。
-  
-不要使用自增键，可以代码里自己用雪花算法生成唯一int64或string 值。
-
-遍历数据库where key\&gt;last\_max\_key limit 1000，控制拉取数量，一次太多造成client fetch产生隐式网络通信。
-
-数据库设计范式，高阶范式field数据独立性高，但是一个业务逻辑会造成多张表的读写。对于改变不频繁的数据，可以在数据库表里做冗余，方便业务需要。
-
-减少关系型数据库逻辑操作，尽量设计成kv，便于向分布式数据库兼容。
-
-单表字段数量控制，row size不要超过存储引擎的页大小（innodb\_page\_size）。
-
-mysql innodb存储引擎中vchar(255)，超过255会索引到一个页中。
-
-字段设置not null default。
-
-写数据库使用on duplicate key update，保证数据库短暂下线后，数据最终一致性。
-
-key的左前缀匹配原则。
-
-## **业务设计原则**
-
-CS架构下，服务器只负责持久化数据，资产相关逻辑检验，解决多玩家间同步问题。前端显示相关业务不要放在后端处理，造成前后端耦合，代码读起来也造成迷惑。
-
-宁愿漏发事后补偿，不能给用户多发，杜绝可能出现刷奖励的可能。
-
-业务开发，隐形逻辑，用户可否在前端界面感知，用户误报bug。
-
-需求分析。策划体功能需求来完成他的目的，有些复杂的需求，可以直接问实现目的，寻找其他实现目的的方法。
-
-不断思考总结，站在更高的高纬度看问题，通过对业务的熟悉，养成更好的抽象化能力。
-
-类的成员构造初始化和数据库的初始化值，不要图方便放业务相关逻辑。一般整数初始0，布尔初始化false，字符串初始化为空字符，枚举初始化为invalid(此枚举设定的值为0)。  
-
-基于Module的这种设计，数据方法分离。减少调用层次链，明确各个模块的功能的职责。优化了函数调用层次和引用关系。递归调用要谨慎使用。
-
-don&#39;t repeat yourself。对于一目了然的代码，过分注释造成冗余，双份文本维护。
-
-核心代码，难懂的代码(少量代码会为了性能需要代码比较晦涩难懂)注释，用优秀的变量名和函数名来注释代码吧。命名不要模糊，要具体不能太泛化。注意代码排版，形成自文档化。
-
-没有走到正常流程的退出需要加日志，便于线上问题的排查。
-
-涉及核心资产需要加特殊日志，便于事后校验。
-
-通用模块接口透明，逻辑稳定，不要和业务耦合。写接口，把调用方程序员当成用户，优化用户体验。用户使用，要么没有用错接口的可能，要么用起来很奇怪才会用错，减少调用方的心智负担。
-
-函数功能独立性，不要包含副作用。
-
-一段代码做到上下文无关，不要前后逻辑强关联。
-
-clang-format格式刷。cpplint插件风格检查。
-
-业务逻辑大体分为两种：
-
-```C++
-if(check1()) {
-    LOG ...
-    return;
+模板类内定义模板成员
+template<typename T>
+template<typename T2>
+…
+
+某些情况下， 在调用成员模板的时候需要显式地指定其模板参数的类型。
+std::cout << bs.template to_string<char, std::char_traits<char>, std::allocator<char>>();
+// use .template call member template function
+
+ C++14 中引入的泛型 lambdas
+[] (auto x, auto y) {
+return x + y;
 }
 
-if(check2()) {
-    LOG ...
-    return;
+C++14 变量模板
+template<typename T>
+constexpr T pi{3.1415926535897932385};
+std::cout << pi<double> << ’\n’;
+std::cout << pi<float> << ’\n’;
+
+模板参数模板
+template<typename T, template<typename Elem> class Cont>
+class Stack {
+Cont<T> elems; // elements
+};
+Stack<int, std::vector> vStack;
+
+template<typename T>
+std::enable_if_t<(sizeof(T) > 4), T>
+foo() {
+return T();
 }
 
-if(check3()) {
-    LOG ...
-    return;
+ std::is_convertiable<FROM, TO>
+
+std::is_constructible<>
+
+class C
+{
+public:
+…
+// user-define the predefined copy constructor as deleted
+// (with conversion to volatile to enable better matches)
+C(C const volatile&) = delete;
+// implement copy constructor template with better match:
+template<typename T>
+C (T const&) {
+std::cout << "tmpl copy constructor\n";
+}
+…
+};
+std::enable_if_t<!std::is_integral<T>::value>
+
+用concept对模板参数作限制，代替std::enable_if_t
+SFINAE substitution failure is not an error
+
+if constexpr true  // since C++17
+
+继承自std::true_type/std::false_type，达成tag distributing实现控制
+
+std::invoke处理所有functional
+使用 decltype(auto)来完美转发返回值
+std::addressof返回对象地址（&可能符号重载）
+使用模板创造静态多态
+
+std::decay<T> 不需知道构造参数
+
+tuple 异质容器
+EBCO 空基类优化空间占用
+
+类型擦除 Type Erasure
+
+CRTP
+通过 基类虚函数+子类参数实例化其虚函数，使用时利用基类虚+创建模版实例化子类，实现调用。
+参考std::any,std::shared_ptr,std::function的实现
+
+Mixins
+template<typename... Mixins>
+class D : public Mixins...
+{};
+
+表达式模板
+
+元编程解决方案应该在如下 3 个维度中间做选择
+计算维度（Compution）
+反射维度（Reflection）
+生成维度（Generation）  
+  
+Golang
+
+ORM object relation map，管理内存结构和数据库结构映射和维护
+
+JWT json web token
+
+GIN go web开发module
+
+go orm 大量使用反射
+
+swagger 接口定义
+
+casbin 访问控制库
+  
+# **其他** 
+
+字符和编码
+
+mysql UTF8只支持3字节，UTF8-bm4支持4字节字符。
+
+编码
+
+UTF8：变长1-6字符
+
+UTF32：固定4字节长度
+
+UTF16： 2或4字节
+
+字符集unicode可使用上述三种编码。 iconv -f 命令转换编码。
+
+压缩
+
+gzip:先使用L77,再用哈夫曼二次编码。
+
+协议安全：
+
+XXTEA 对称加密
+
+AES 对称加密
+
+openssl RSA 非对称加密
+
+signal protocol 协议。Diffie–Hellman key exchange， DH协议，无需预先沟通，确定一个协商密钥，用在后续的对称密钥来加密。--\&gt; X3DH
+
+压缩： deflate gzip lzw
+
+
+B/B+树
+
+多叉树与B树的差别： B树所有的叶子节点都在统一的高度上
+
+M阶B树：
+
+每个节点至多拥有M颗子树
+
+根节点至少拥有两颗子树
+
+除了根节点，其余每个分支至少拥有M/2颗子树
+
+所有业节点在同一层
+
+有K颗子树的分支节点存在K-1个关键字，关键有序排序
+
+关键字数量满足ceil(M/2)-1 \&lt;= n \&lt; =M-1
+
+添加分裂，删除合并
+
+![](RackMultipart20220414-4-e42s7n_html_ce7f3f967877a49c.png)
+
+主要排序：
+
+稳定排序：冒泡排序、插入排序、归并排序
+
+不稳定排序：选择排序、希尔排序、快速排序、堆排序
+
+树的多线程：
+
+1. 对整个树加锁
+2. 节点上有mutex，对子树加锁
+3. 节点上用原子变量代替锁，CAS操作
+
+跳表
+
+大概率O(log n)
+
+理想结构 O(log n) 二分查找
+
+![](RackMultipart20220414-4-e42s7n_html_78bf3c86cf32dce0.png)
+
+0层包含所有数据，1层包含0层一半的数据，2层包含一层一半的数据。
+
+增加： 从一个节点出发，1/2 随机不会到下一层，层数有上限，redis 最大32层。
+
+跳表不适合少量数据存放。
+
+redis zset用的概率是 1/4 。
+
+redis 中zset小于 zset\_max\_ziplist\_entries(默认128)且key长度小于zset\_max\_value(默认64)时，会采用压缩列表，否则用跳表。
+
+定时器
+
+红黑树
+
+最小堆
+
+时间轮删除不方便
+
+跳表
+
+asio 二叉树 golang 四叉树
+
+log4plus
+
+异步线程，一个用来format，一个写磁盘
+
+Message--\&gt;Category(日志接口)--priority filter--\&gt;Appender1--layout--\&gt;Output
+
+--priority filter--\&gt;Appender2--layout--\&gt;Output
+
+addditirity设置category是否继承父category
+
+可以输出到 终端，本地文件，远程服务器，一个appender一个输出格式
+
+OpenSSL
+
+1.哈希 10亿数据下判断是否存在，bitmap
+
+2.BIO 抽象IO 类似linux中的VFS文件描述符。
+
+BIO\_new,BIO\_read,BIO\_write
+
+OpenSSL\_malloc,OpenSSL\_free
+
+3.BASE64 3字节二进制 --\&gt; 4字节asic ii 字符
+
+4.非对称加密：公钥加密，私钥解密。 RSA，ECC。
+
+对称加密：DES，AES。
+
+web安全
+
+输出值转义不全：
+
+XSS跨站脚本攻击 在输入文本处填\&lt;script\&gt; ... \&lt;/script\&gt;
+
+SQL注入，OS cmd注入，HTTP head注入
+
+设置上的缺陷：
+
+不正确的错误处理 返回服务器内部错误状态
+
+开放重定向 url重定向到其他站点
+
+会话管理引发：
+
+会话劫持 获得了用户会话sid
+
+会话固定攻击 将用户sid设置为自己的sid，再登录认证
+
+点击劫持
+
+密码破解
+
+协程
+
+![](RackMultipart20220414-4-e42s7n_html_24757d364676d43d.png)
+
+epoll + 线程池性能略高
+
+协程编程简单
+
+协程
+
+cpu\_ctx
+
+status(ready,running,wait)
+
+func,arg
+
+stack,stack\_size
+
+调度器
+
+cur\_ctx
+
+集合ready， 集合wait
+
+epoll\_fd
+
+![](RackMultipart20220414-4-e42s7n_html_bb2ecce1f42a047a.png)
+
+分布式锁
+
+方案 redis,redlock(用redis),mysql,zookeeper
+
+公平锁：按去获取的顺序执行
+
+非公平锁：随机选取一个执行
+
+redis
+
+加锁 setnx key value ex timesecond
+
+value使用ip:port:pid:start\_time
+
+续期
+
+释放释放锁时要验证value值，不能误解锁
+
+lua事务： if(get(key)==self) delete(key);
+
+redlock
+
+分布式，多数节点成功才算有效，否则全做解锁。
+
+zookeeper
+
+协调管理作用统一命名，集群，配置中心，分布式锁
+
+create : 永久节点
+
+create -s: 顺序从0开始递增子节点
+
+create -e: 会话临时节点
+
+addWatch
+
+获取锁：创建同名临时节点
+
+释放锁：删除节点，断开连接自动删除，锁超时
+
+大量进程watch，产生惊群
+
+公平锁方案： create -es，创建临时顺序节点，若序号为0则获取锁，否则监听比自己创建小一号的节点
+
+RPC
+
+client:服务发现。
+
+负载均衡，容错，透明
+
+序列化，协议编码，网络传输
+
+server:服务暴露。
+
+处理程序
+
+反序列化，协议解码，网络传输
+
+线程池
+
+brpc
+
+RESTful 大多对外提供公共服务，RPC用于内部服务器之间。
+
+REST
+
+HTTP: post get put delete
+
+CURD: update,delete read update,create delete
+
+
+ZeroMQ
+
+消息队列：
+
+可靠性 ACK确认，连续消息队列，备份，持久化。
+
+吞吐量
+
+解耦，削峰
+
+发布-订阅
+
+生产者-消费者
+
+producer --(生产)--\&gt; broker \&lt;--(消费)-- consumer
+
+点对点模型：生产者向队列发送，消费者从队列接收。两者可不同时处于运行状态。成功处理的消息由消费者ACK确认。（rabbitMQ基于点对点）
+
+发布订阅模型：向特定主题topic发布消息，订阅者从这个主题接收。两者不知道对方。
+
+![](RackMultipart20220414-4-e42s7n_html_96a4a9d8be1ba907.png)
+
+disruptor
+
+CAS:
+
+\_\_sync\_bool\_compare\_and\_swap(type\* ptr, type except\_val, type new\_val)
+
+atomically{
+
+if(\*ptr == except\_val){
+
+\*ptr = new\_val;
+
+return true;
+
+} else{
+
+return false;
+
 }
 
-DoSomething();
-```
-
-```C++
-if(condition1()) {
-    DoSomething1();
-} else if(condition2()) {
-    DoSomething2();
-} else if(condition3()) {
-    DoSomething3();
-} else {
-    DoSomething3();
 }
-```
 
-两种主要逻辑形式，代码形式尽量向这两种形式靠拢。这两种可以组合起来使用，例如后者的DoSomething1()可以替换为 上面的代码。统一风格起来降低阅读成本，增加维护效率。
+zmq\_connect, zmq\_send 非阻塞
 
-## **优化开发效率**
+![](RackMultipart20220414-4-e42s7n_html_9006b0b7df8a6d98.png)
 
-和优化程序运行效率优化热点函数类似，代码开发工作也能够去抽到出热点逻辑，通过抽象接口，制作代码生成器，或其他辅助工具等方式简化工作以及减少工作量。
+zmq\_connect 连接。异步实现，正真的连接在其他线程。
 
-例如一般的游戏服务器，约20%+代码是存数据库，大量的数据库读取并反序列化到内存对象，内存持久化到数据库中，配置文件解析和转换到内存结构中占10%+代码，与客户端状态同步占用15%+代码，条件判断代码量占30%+，很多++count\&gt;=dest\_cnt，以及==,\&lt;,\&gt;，考虑如何抽象，如何设计接口和工具优化开发。
+socket\_base\_t 虚拟socket，没有正真调用send，recv，bind。调用在主线程。
 
-在项目迭代中，随着业务发展和演变，增加和删除抽象概念和类。如何去减熵。模型抽象过多，概念合并或二次抽象。
+pipe\_t 队列
 
-## **后续内容**
+command\_t mailbox发送命令到io\_thread
 
-RedisModule,MysqlModule 的实现。
+engine 正真收发数据
 
-PlayerConditionModulede 的实现。
+stream\_engine::out\_event io线程发送数据
 
-TimeModule的实现，可以修改服务器集群时间，方便测试，缓存结果，减少系统调用。
+stream\_engine::in\_event io线程接收数据
 
-有些只提供了异步接口，还要给出协程接口。
+短消息在栈上分配，长消息在堆上分配。
 
-python的excel脚本生成的配置接口可以包含查找键。
+客户端每个连接connect成功时创建一个engine
 
-修改python的excel脚本增加ServerErrorCode转ErrorString代码，可以使用tag dispath做编译期转换，具体可参考server\_common/server\_define.h 实现。
+服务器每个连接accept成功创建一个engine
 
-缺少ORM库，考虑使用ODB，或用自己写，用protobuf做schema，或其他方案。
+高水位标记 high water mark。可设置HWM值。
 
-服务发现模块使用zookeeper代替，成熟的一致性分布式解决方案。或者使用如fakfa消息队列库，抽离出处理对象的概念。
+传出 PUB和ROUTER类型套接字上，管道到达SNDHWM会丢弃消息。DEALER和PUSH会阻塞
 
-状态迁移的处理。处理玩家个人线和战斗副本等状态的服务器做随时热更和容灾，会涉及到数据迁移的中间状态。
+传入到达RCVHWM时，SUB会丢弃，PULL和DEALER会拒绝新消息并在上游等待。
+
+zmq\_send --\&gt; xsend --\&gt; pipe --\&gt; ::send
+
+zmq\_recv \&lt;-- xrecv \&lt;-- engine \&lt;-- ::recv
+
+Redis
+
+object encoding key
+
+ziplist skiplist
+
+redis很多结构跟数据使用量不同使用不同的数据结构。
+
+hyperloglog做基数统计统计。
+
+高可用：哨兵模式
+
+master/slave -- master\_replid
+
+slave可设置持久化。
+
+一致性不高，可以使用读写分离。
+
+Slave从主同步过来RDB全量数据。
+
+RDB会在fork进程中执行。
+
+偏移量psync，master同步缓冲区找到offset，同步给slave。
+
+从节点重启后，RDB保存master\_replid和offset。
+
+切换master，记录之前的id和offset。
+
+redis异步队列：rpush+lpop，生产消息可能丢失
+
+redis pub/sub 消息订阅，出现断开连接，消息丢失
+
+redis5.0 stream 提供持久化，主备，记录消息位置，保证消息到达
+
+redis事务保证不被其他客户端穿插执行，不保证原子性。
+
+缓存穿透查询缓存和数据库都没有的数据
+
+缓存击穿查询缓存中没有的数据，高并发读数据库
+
+缓存雪崩同一时间段内大批缓存数据过期
+
+nosql在关系型数据库的架构和数据结构上做减法，扩展和并发做加法。
+
+hash redis使用siphash实现，强随机性。
+
+数组+链表，初始4。
+
+冲突解决
+
+1.数组+链表 2.再hash 3.两个数组
+
+扩容：翻倍缩容：变为原来的10%。
+
+渐进式rehash 在增删改查，定时任务时，部分rehash。在bgsave持久化时可不进行rehash。
+
+遍历scan,hscan
+
+index游标 0 2 1 3
+
+2位 00 10 01 11
+
+高位+1，进位到低位。确保在扩容时的正确性，不会重复遍历到同一个元素，且遍历到所有桶。如遍历值，在rehash时低位不变，高位变，游标也从高位进位到低位。
+
+当遍历途中经过两次rehash，会产生不良影响。
+
+mysql
+
+utf8 无法保存mojo表情，因为占用4字节，应使用utf8-bm4。
+
+数据库三范式：
+
+1. 要求表的每一列是不可分割的原子数据项
+2. 在一的基础上，非主列完全依赖于主列项
+3. 在二的基础上，非主列不传递依赖于主列
+
+表结构设计：
+
+不冗余，关系会多，会有很多联表查询，造成数据库性能下降
+
+冗余不常变的量，占用小的值，减少多表查询量
+
+优化
+
+1.SQL语句(全表扫描，慢查询)
+
+2.数据库设计(垂直分表，水平分表，分库)
+
+3.硬件磁盘
+
+4.系统参数，数据库参数
+
+ACID 原子性(atomicity)，一致性(consistency)，隔离性(isolation)，持久性(durability)
+
+MyIsam 可以将索引全加载到内存，单挑数据查找快。
+
+InnoDB 加载部分索引，使用聚合索引，具有空间亲和性，方便查找相邻数据。
+
+事务
+
+begin; ---- a = old\_value --\&gt; undo log (MVCC)
+
+update a=3; ---- a = 3
+
+update b=4; ---- a = 3 --\&gt; redo log
+
+end; ---- redo log 写入磁盘
+
+bin log 用作commit
+
+relay log slave server从主bin log获取(binlog,推同步)时生成
+
+事务回滚使用undolog
+
+mysql主从同步主 binlog --\&gt; 从relay log
+
+mysql ,redis同步：
+
+查询 redis null --\&gt; 数据库 --\&gt; update redis
+
+ABA问题 1.fun(){write\_mysql();write\_redis();}
+
+2.mysql udf 用户定义函数，触发写入redis
+
+3.通过bin log，写入redis(canal采用的方案)
+
+4.双删，redis.delete();mysql.update();sleep();redis.delete();
+
+同步复制从复制完成后提交
+
+半同步复制一个从复制完成后提交
+
+异步复制不等待从复制完成
+
+集群方案：
+
+Mysql Replication 双机，可读写分离
+
+Mysql Fabirc Oracle推出，在Replication基础上增加故障检测和转移，自动数据分片。主从库要求延时低，一主多从。自增长键不能做分片键，不支持跨分片查询和事务。
+
+Mysql Cluster 自动数据分片，跨节点冗余数据，分布在多个Data Node中。负载均衡，多主节点。使用NDB引擎(事务只支持Read Committed已提交读)，外键性能差。
+
+其他 MMM双主多从，MHA多主多从，Galera Cluster多主。
+
+MongoDB
+
+特点文档存储，插入频繁，归档存储，schema动态扩展
+
+适合归档存储，时间近的在高速存储，时间久远的在低速存储中
+
+存储引擎
+
+MMAPV1 单文档原子性。多核利用率差,善于处理就地更新
+
+WiredTiger mongo3.2+默认使用。 4.0+支持多文档事务。多核性能利用好，更新会重写文档，支持压缩模式。
+
+WiredTiger b+树存索引。默认60s/2GB 持久化策略，数据丢失风险在0.1s上下。
+
+集群模式
+
+1. master slave 读写分离，故障难处理
+2. replic set 高可用
+3. sharding 在数据量大时水平扩展
+
+布隆过滤器
+
+允许误差,占用内存小，不能删除。
+
+bit数组不存储key值，数组越大冲突概率越小。检测为0被检元素一定不存在，是1被检元素很可能存在。
+
+m:数组bitchangdu
+
+n:元素个数
+
+错误率 （1-1/2)^k --\&gt; 2^(-ln2 \* m/n) --\&gt; 0.6185^(m/n)
+
+双重散列哈希
+
+zookeeper
+
+CAP C一致性 A可用性 P分区容错性
+
+一致：强一致，最终一致
+
+可用：合理的时间得到合理的结果
+
+分区：每个区域能对外提供可用及一致性服务
+
+BASE 分布式系统用适当的方式达到最终一致性
+
+基本可用：响应时间和功能弱状态：允许同步延时最终一致性
+
+redis:AP zookeeper:CP mysql:2PC
+
+ZAG 节点发起事务请求，非leader转给leader，leader生成zxid。
+
+leader fifo缓存队列 --\&gt; follower
+
+同步：
+
+差异化同步
+
+回滚再差异化同步
+
+回滚同步
+
+全量同步
+
+写事务日志，ack，commit写内存
+
+1. leader生成zxid, leader --(proposal)--\&gt; follower
+2. follower写本地事务日志, follower --(ack)--\&gt; leader
+3. 过半ack后, leader --(commit)--\&gt; follower
+4. leader, follower 执行事务
+
+更新同步时，zookeeper不对外提供服务
+
+投票选举leader，\&lt;zxid, sid\&gt;
+
+leader提交的proposal被过半节点接收，leader发出第一个commit给follower(此节点要能与多数节点网络连通)后视作zk提交。若此时leader没有commit就挂了，新leader判断自身未commit消息大多数节点不存在则会进行commit。
+
+数据同步： 1.leader提交事务，过半follower响应，在commit发出前挂掉
+
+2.leader生成zxid后就挂掉
+
+保证：新选举出的leader不能包含未提交的提案
+
+新选举leader含最大zxid
+
+zookeeper带持久化，每个节点都是全量数据，不适用于存海量数据。
+
+设计模式
+
+观察者模式推模型，拉模型。
+
+责任链模式观察者角色多样。通知级别，观察者级别。
+
+抽象工厂创建不同类型的工厂
+
+单例懒汉模式：第一次调用初始化。饥汉模式：程序开始时初始化。
+
+std::atomic\_thread\_fence -- memory\_order\_acquire/memory\_order\_relaxed
+
+包闭原则：用添加代码而不是改动代码做维护。
+
+功能设计： 1.实现需求分析
+
+2.定义数据结构
+
+3.定义函数API
+
+4.测试函数
+
+内存池
+
+频繁的malloc/free
+
+小块内存 \&lt; 4K
+
+大块内存 \&gt;= 4K
+
+posix\_memalign MP\_ALIGNMENT,大内存分配
+
+linux 分配内存
+
+brk: 将数据段(.data)地址指针(\_edata)往高地址推动。
+
+mmap: 在进程虚拟地址空间堆和栈中间找一块空闲的虚拟内存。
+
+分配的是虚拟内存，在第一次访问时发生缺页，操作系统分配物理内存。
+
+malloc时，大于M\_MMAP\_THRESHOLD(默认128K)用mmap，小于时用brk
+
+slab 对小内存分配时，大小相近的分配对象放在一个链表里管理。避免碎片化。
+
+大内存分配使用伙伴算法，2^order页框。
+
+peer to peer
+
+p2p,去中心化，网络穿透
+
+网关 NAT表
+
+![](RackMultipart20220414-4-e42s7n_html_eda43d1b88d7444b.png)
+
+启用服务器：帮助找到对方的网关的IP和端口
+
+使用UDP：TCP有状态，UDP容易实现
+
+网络穿透与NAT类型有关
+
+NAT：网关公网ip::port与私网ip:port对应，存储内网对发送数据的目标地址的记录(私网ip端口映射公网ip端口信息，对外发送的ip端口)。
+
+![](RackMultipart20220414-4-e42s7n_html_10253053742346a3.png)
+
+检测NAT类型处理
+
+1. 一端为完全锥形NAT
+2. 两端为限制锥形NAT
+3. 对称NAT+对称NAT 或 对称NAT+限制锥形
+
+网络穿透工具 STUN
+
+docker
+
+使用了linux namespaces,chroot,cgroup
+
+docker\_compose部署
+
+docker lab, image, container
+
+Kubernetes(k8s)
+
+作用：管理容器，智能化编排，自动化调度容器。
+
+结构：master\_node+node\_pool
+
+![](RackMultipart20220414-4-e42s7n_html_321d3fdb552d33f8.png)
+
+master: api\_server,etcd,controller\_manager,scheduler。
+
+node: kubelet,kube-proxy,pod。
+
+pod: 管理最小资源，包括多个container
+
+kubelet:管理pod，与master协作
+
+
+
+Skynet
+
+使用actor模型，actor -- lua虚拟机
+
+actor 通过消息进行沟通，核心是消息调度，从而实现对actor调度。
+
+消息队列取消息使用自旋锁，减少线程切换。消息空时，条件变量。
+
+全局消息队列每个元素包含一个非空actor消息队列
+
+worker线程从消息队列中取消息并消费，根据权重决定取消息的个数。之后若actor消息队列还有消息，则将actor消息队列放在全局消息队列队尾。
+
+![](RackMultipart20220414-4-e42s7n_html_f83e156f999cdcfd.png)
+
+与底层沟通用C。计算密集型用C。C与lua相互调用。
+
+socket线程进行读和写。
+
+worker线程发送时，try\_spinlock拿到锁会在worker线程中发送，否则通过管道给socket线程。
+
+完全用户数据由lua创建，lua gc管理。
+
+轻量用户数据由C/C++创建，C/C++释放。
+
+lua luajit
+
+hashmap - ipair array - pair
+
+array下标从1开始
+
+setmetatable() {...}
+
+闭包 lua所有代码块都是匿名函数
+
+注册表预定义的表，保存C中向保存的lua值
+
+虚拟栈
+
+![](RackMultipart20220414-4-e42s7n_html_305cdbd5972f745e.png)
+
+栈都是lua类型的值
+
+lua调用C函数会得到一个新的栈
+
+C调lua，在协程栈上
+
+C创建虚拟机时，伴随创建一个主协程
+
+
