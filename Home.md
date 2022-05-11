@@ -121,7 +121,7 @@ virtual void AfterLoadConfig() {};
   
 各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个Mysql线程来处理数据库读写，等等。具体数值可以进行压测调优。
 
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/thread_pro.png)
+![](pic/thread_pro.png)
 
 ## **常用模块介绍**
 
@@ -177,7 +177,7 @@ if (false == LoadServerListConfigData()) {
 
 excel文件定义示例：
 
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/excel_config.png)
+![](pic/excel_config.png)
 
 对于列而言，第一列统一名字为 Id ，并且不可重复。
 
@@ -275,12 +275,6 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
     Pb::SSHeartbeatRsp msgRsp;
     co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, sessionIdRsp, headRsp, msgRsp);
 ```  
-  
-**依赖关系图**
-
-基础模块的依赖关系如下图，其中LogModule特殊，被所有模块所依赖：
-
-![](RackMultipart20220120-4-fzpuhf_html_e9e6971abd8fb6d6.png)
 
 **服务节点模块**
 
@@ -339,7 +333,7 @@ m_pPlayerEventModule->SendEvent(playerData, stEventPlayerLevelUp);
 
 网络协议按照报文包的形式进行组装，大端网络传输，转化为小端系统(服务器和桌面x86,苹果安卓arm均是小端)需要SwapUint32翻转字节。含义具体如下图：
 
-![](https://github.com/MyByte0/tony_cat_wiki/blob/main/tony_cat_main/net_pb_net.png)
+![](pic/net_pb_net.png)
 
 NetPacketData前面固定12字节大小。
 
@@ -371,7 +365,7 @@ PbPacketLen-PbPacketHeadLen。
 
 如下图，其中Redis被大部分服务所访问，连接线省略掉。
 
-![](RackMultipart20220120-4-fzpuhf_html_e6461aec6a396480.png)
+![](pic/server_nodes.png)
 
 **GateServer**
 
