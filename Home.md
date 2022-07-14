@@ -22,6 +22,8 @@ protobuf协议库
 
 fmt字符串格式化库
 
+mysql服务数据持久化
+
 glog日志库
 
 tinyxml2解析xml配置库。
