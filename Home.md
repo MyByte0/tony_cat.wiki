@@ -272,10 +272,7 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
     Pb::ServerHead head;
     Pb::SSHeartbeatReq heartbeat;
 
-    Session::session_id_t sessionIdRsp = 0;
-    Pb::ServerHead headRsp;
-    Pb::SSHeartbeatRsp msgRsp;
-    co_await RpcModule::AwaitableRpcRequest(nSessionId, head, heartbeat, sessionIdRsp, headRsp, msgRsp);
+    auto [nSessionIdRsp, headRsp, msgRsp] = co_await RpcModule::AwaitableRpcFetch(Pb::CSPlayerLoginRsp, nSessionId, head, req);
 ```  
 
 **服务节点模块**
