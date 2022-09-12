@@ -274,7 +274,8 @@ SSHead 中的 trans_id，便于一个业务涉及多服务节点调用下的问�
 
     auto [nSessionIdRsp, headRsp, msgRsp] = co_await RpcModule::AwaitableRpcFetch(Pb::CSPlayerLoginRsp, nSessionId, head, req);
 ```  
-
+这里使用了C++17的结构体绑定。  
+  
 **服务节点模块**
 
 **LogicXmlConfigModule**
