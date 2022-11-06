@@ -34,9 +34,9 @@ tinyxml2解析xml配置库。
 
 这里以游戏业务为示例。早期的游戏设计思路是玩家是一个类，它有加经验，完成任务，成就以及一系列逻辑方法，这是一个很经典的传统对象&quot;Is A&quot;的设计思路。但是在游戏业务中各个业务有极强的相互逻辑依赖，容易造成逻辑代码混在一起，并且难以整理和分离。
 
-现代软件工程演变，组合>继承。基类的概念设计不应该过多，在业务复杂多变的情况下，继承层次过深、继承关系过于复杂时会影响到代码的可读性和可维护性。很多业务在多变的情况下，导致新类在不断继承父类后，出现了一个四不像的类，难以理解，并且在数据状态逻辑大量关联情况下难以层次化调用关系。在稳定的非业务性接口上可以考虑些继承设计。  
+现代软件工程演变，组合>继承。基类的概念设计不应该过多，在业务复杂多变的情况下，继承层次过深、继承关系过于复杂时会影响到代码的可读性和可维护性。代码的封装性并不一定需要通过继承来体现，反而继承设计容易在后续维护中，造成状态变量依赖不明显，或类的变量与其他不相干的类耦合获取/修改。在很多业务在多变的情况下，导致新类在不断继承父类后，出现了一个四不像的类，难以理解，并且在数据状态逻辑大量关联情况下难以层次化调用关系。在稳定的非业务性接口上可以考虑些继承设计。  
 
-在类的设计过程中，要注意到概念的抽象和复用性。抽象层次多了，虽然看上去耦合性很低，但会导致类之间的关系复杂，架构学习成本高。抽象层次少了，容易造成逻辑重复，代码冗余。两者都会引起开发效率降低。
+在类的设计过程中，要注意到概念的抽象和复用性。抽象层次多了，虽然看上去耦合性很低，但会导致类之间的关系复杂，架构学习成本高。抽象层次少了，容易造成逻辑重复，代码冗余。两者都会引起开发效率降低。设计的类概念相当于整个软件项目产生知识的广度，每个系统包含的组合成员和依赖相当于相当于整个软件项目中单个系统概念知识的深度，我们要做的是如何使两者的乘机最小，达到软件最低复杂度。  
 
 我们希望在类的设计时，尽可能保证各个类单向依赖，这样使得UML图简洁直观，逻辑上也清晰易懂。
 
@@ -44,7 +44,7 @@ tinyxml2解析xml配置库。
 
 一个类的抽象定义能是有利于人理解的概念。这样会便于更简单的学习和使用，在维护和扩展时，不会过分思考和纠结我我需要在哪个类扩展接口，我需要依赖哪些类需要在哪里找。
 
-代码组织上贴合KISS(Keep It Simple, Stupid 即简单且愚蠢)原则 。多用组合的方式来组织逻辑，在后续开发维护过程中避免深层次的继承来防止概念复杂化。每一个对外业务载体都是一个实体，每个实体又由一个或多个组件构成，每个组件仅仅包含代表其特性的数据，在组件中没有任何方法，组件承载单类业务组织的数据状态，方法是在系统里实现和调用。这样比较贴合程序开发思维，代码里造成相互引用和调用比较少，易于理清类之间的依存关系，方便管理。尤其在业务复杂的情况下，大部分数据相互耦合，方法和数据不分离开来容易造成多个类之间的相互依赖和复杂的调用链，复杂的类之间的复合相互调用使会得类关系不清晰。这有些像ECS系统模型，Entity-Component-System（实体-组件-系统）。在游戏服务器中，实体类型比较少，一般也就RoleEntity，BattleRoomEntity，DungeonEntity, SceneEntity,这几类。比如RoleEntity，里面放着MissionAsset，BasePropertyAsset，AchievementAsset。实施逻辑类和状态分离，逻辑系统去桥接需求（包括外部功能需求和内部逻辑抽象），数据类去贴合语言编程。  
+代码组织上贴合KISS(Keep It Simple, Stupid 即简单且愚蠢)原则 。多用组合的方式来组织逻辑，在后续开发维护过程中避免深层次的继承来防止概念复杂化。每一个对外业务载体都是一个实体，每个实体又由一个或多个组件构成，每个组件仅仅包含代表其特性的数据，在组件中没有任何方法，组件承载单类业务组织的数据状态，方法是在系统里实现和调用。这样比较贴合程序开发思维，代码里造成相互引用和调用比较少，易于理清类之间的依存关系，方便管理。尤其在业务复杂的情况下，大部分数据相互耦合，方法和数据不分离开来容易造成多个类之间的相互依赖和复杂的调用链，复杂的类之间的复合相互调用使会得类关系不清晰。这有些像ECS系统模型，Entity-Component-System（实体-组件-系统）。这样可以清晰化数据控制和依赖，类和系统更多按照对产品的需求划分而减少对计算机底层机理概念去贴合设计，是整个项目易于管控和学习上手。在游戏服务器中，实体类型比较少，一般也就RoleEntity，BattleRoomEntity，DungeonEntity, SceneEntity,这几类。比如RoleEntity，里面放着MissionAsset，BasePropertyAsset，AchievementAsset。实施逻辑类和状态分离，逻辑系统去与需求打交道（包括外部功能需求和内部逻辑抽象），数据类去与语言特性打交道。  
 
 lambda/协程简化异步逻辑开发，异步
 查询逻辑提供相应的接口，做到低耦合，逻辑不被割裂。lambda好处，不需要对函数调用返回做侵入。协程好处，设计得当，不用考虑闭包指针的生命周期，for循环异步好写（当然lambda也可以封装个SingalAwait类）。
@@ -480,6 +480,40 @@ don&#39;t repeat yourself。对于一目了然的代码，过分注释造成冗�
 
 clang-format格式刷。cpplint插件风格检查。
 
+修改python的excel脚本增加ServerErrorCode转ErrorString代码，可以使用tag dispath做编译期转换，或直接使用magic_enum.h接口。或使用如下实现，绑定不同名的字符串值。  
+
+```C++
+enum ErrorType {
+    eErrorTypeServerNotStart = 1,
+    eErrorTypeServerInterError = 2,
+};
+
+template <ErrorType eType>
+struct GetErrorTypeStructHelper {
+};
+
+#define DEFINE_ERROR_TYPE_STRING(_Error_TYPE, _TYPE_STRING)                       \
+    inline const char* GetErrorTypeHelper(GetErrorTypeStructHelper<_Error_TYPE>) \
+    {                                                                               \
+        const char* pErrorName = _TYPE_STRING;                                     \
+        return pErrorName;                                                         \
+    }
+
+DEFINE_ERROR_TYPE_STRING(eErrorTypeServerNotStart, "Server Is Initial Now")
+DEFINE_ERROR_TYPE_STRING(eErrorTypeServerInterError, "Server Unknow Error")
+
+template <ErrorType eType>
+const char* GetErrorType()
+{
+    return GetErrorTypeHelper(GetErrorTypeStructHelper<eType>());
+}
+
+// use example:
+// GetErrorType<ErrorType::eErrorTypeServerInterError>()  --> return const char* name
+
+```  
+  
+
 业务逻辑大体分为两种：
 
 ```C++
@@ -523,6 +557,7 @@ if(condition1()) {
 
 在项目迭代中，随着业务发展和演变，增加和删除抽象概念和类。如何去减熵。模型抽象过多，概念合并或二次抽象。
 
+
 ## **后续内容**
 
 RedisModule,MysqlModule 的实现。
@@ -535,7 +570,6 @@ TimeModule的实现，可以修改服务器集群时间，方便测试，缓存�
 
 python的excel脚本生成的配置接口可以包含查找键。
 
-修改python的excel脚本增加ServerErrorCode转ErrorString代码，可以使用tag dispath做编译期转换，具体可参考server\_common/server\_define.h 实现。
 
 服务注册发现实现raft，或者使用zookeeper，brpc成熟的方案。用如kakfa消息队列库，抽离出处理对象之间的交互。
 
