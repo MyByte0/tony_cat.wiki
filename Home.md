@@ -69,7 +69,7 @@ CS架构中，客户端和服务器的状态同步问题，实时性，一致性
 
 ## **模块化管理逻辑**
 
-System在这里我们用module(这里参考的nginx的module)代替。把不同的业务放在不同的module去处理。
+在这里我们用module(这里参考的nginx的module)管理各个子系统。把不同的业务放在不同的module去处理。注意要严格划分module的依赖关系和层级，一级module有log module，net module，二级module有 rpc module， mysql module， rocksdb modul等等，三级module以上为业务逻辑层次的module。低层次module不能依赖高层次module，严格管理各个子系统的依赖关系，避免出现整个程序变成网状依赖关系，避免调用关系混乱难以理解和维护。  
 
 XXXModule继承于ModuleBase，ModuleBase提供虚方法，这些模块和虚方法由ModuleManager管理和调用。
 
