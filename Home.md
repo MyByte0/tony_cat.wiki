@@ -22,7 +22,7 @@ protobuf协议库
 
 fmt字符串格式化库
 
-mysql/rocksdb服务数据持久化
+rocksdb/mysql 其中之一服务数据持久化，若使用如mysql需要启用外部服务。
 
 glog日志库
 
@@ -69,7 +69,7 @@ CS架构中，客户端和服务器的状态同步问题，实时性，一致性
 
 ## **模块化管理逻辑**
 
-在这里我们用module(这里参考的nginx的module)管理各个子系统。把不同的业务放在不同的module去处理。注意要严格划分module的依赖关系和层级，一级module有log module，net module，二级module有 rpc module， mysql module， rocksdb module等等，三级module以上为业务逻辑层次的module。低层次module不能依赖高层次module，严格管理各个子系统的依赖关系，避免出现整个程序变成网状依赖关系，避免调用关系混乱难以理解和维护。  
+在这里我们用module(这里参考的nginx的module)管理各个子系统。把不同的业务放在不同的module去处理。注意要严格划分module的依赖关系和层级，一级module有log module，net module，二级module有 rpc module， db module 等等，三级module以上为业务逻辑层次的module。低层次module不能依赖高层次module，严格管理各个子系统的依赖关系，避免出现整个程序变成网状依赖关系，避免调用关系混乱难以理解和维护。  
 
 XXXModule继承于ModuleBase，ModuleBase提供虚方法，这些模块和虚方法由ModuleManager管理和调用。
 
@@ -93,13 +93,13 @@ virtual void AfterLoadConfig() {};
 
 使用自己的Module时需要在ServerApp类内去注册到ModuleManager内。由ModuleManager调用。在初始化时，首先通过REGISTER\_MODULE去注册各个模块，注意各个模块的注册顺序，注册的顺序决定的模块被调用的顺序。被依赖的模块在前面注册，如公用的LogModule最先注册，NetPbModule依赖NetModule， 所以先注册NetModule，再注册NetPbModule。RpcModule又依赖于NetPbModule中的protobuf协议解析，所以RpcModule放在NetPbModule之后注册。
 
-在初始化时会以BeforeInit，OnInit，AfterInit顺序进行调用，主要是用来进行模块自身初始化，如网络连接，mysql，redis初始化，注册玩家事件监听函数等等。
+在初始化时会以BeforeInit，OnInit，AfterInit顺序进行调用，主要是用来进行模块自身初始化，如网络连接，rocksdb/mysql，redis初始化，注册玩家事件监听函数等等。
 
 然后会调用OnLoadConfig 和 AfterLoadConfig，可以进行读取配置并转换为模块自身逻辑形式，配置的逻辑安全检测。在热更新配置时(使用USR1信号或通过gm服务去做热更新配置)也会调用OnLoadConfig 和 AfterLoadConfig。
 
 在进程接下来运行时，会以帧的形式定期执行BeforeUpdate和OnUpdate，目前写死20帧每50毫秒一次，后面可以改成读配置修改。这个帧Update主要是做服务器自身做缓存优化和一些逻辑处理需要，如减少系统调用，AI行为驱动，玩家数据修改的持久化做批量提交。
 
-通用配置放在XmlConfigModule，网络处理放在NetModule，日志放在LogModule处理，网络协议处理放在 NetPbModule / NetHttpModule，rpc请求放在RpcModule处理，数据库访问有RedisModule/MysqlModule。注意，除特殊的LogModule提供日志接口比较特殊，其他的模块均没有使用单例，方便多实例扩展。
+通用配置放在XmlConfigModule，网络处理放在NetModule，日志放在LogModule处理，网络协议处理放在 NetPbModule / NetHttpModule，rpc请求放在RpcModule处理，数据库访问有RedisModule/MysqlModule/RocksDBModule。注意，除特殊的LogModule提供日志接口比较特殊，其他的模块均没有使用单例，方便多实例扩展。
 
 服务器正常shutdown时会以注册顺序的反序，调用BeforeStop，OnStop，AfterStop。需要处理如日志的持久化，DB modify的同步，网络包的发送和断开连接，以及各个资源的释放。
 
@@ -121,7 +121,7 @@ virtual void AfterLoadConfig() {};
   
 线程池由各个Module管理，不需要某个服务不去注册这个Module，就不会分配相关的线程。  
   
-各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个Mysql线程来处理数据库读写，等等。具体数值可以进行压测调优。
+各个服务根据处理的业务分配线程数量。像GateServer面向客户端连接，主要瓶颈在网络处理，一般需要4-16个网络线程，LogicServer瓶颈在CPU，一般需要2-4个网络线程就够了。DBServer需要多个客户端线程阻塞的来处理数据库读写，或者使用异步接口，等等。具体数值可以进行压测调优。
 
 ![](pic/thread_pro.png)
 
@@ -428,7 +428,7 @@ db_data定义数据库存储内容，主message定义的int，string作为公共
 
 例如游戏业务逻辑复杂，一次操作涉及到多个不同类型的状态变化，数据库读写压力大。需要访问磁盘，产生io，读-缓存，写-合并提交。  
 
-按照逻辑进行划分业务表，使用ORM，不需要手动维护SQL。LogicServer中的Player数据在使用非const接口去修改时(调用 MutableXXX 函数)，自动做脏标记，在每帧Update时发送脏数据给DBServer， 由DBServer做定时存储。数据库连接数控制。mysql一个client连接一个线程。
+按照逻辑进行划分业务表，使用ORM，不需要手动维护SQL。LogicServer中的Player数据在使用非const接口去修改时(调用 MutableXXX 函数)，自动做脏标记，在每帧Update时发送脏数据给DBServer， 由DBServer做定时存储。
   
 不要使用自增键，可以代码里自己用雪花算法生成唯一int64或string 值。
 
@@ -438,11 +438,9 @@ db_data定义数据库存储内容，主message定义的int，string作为公共
 
 减少关系型数据库逻辑操作，尽量设计成kv，便于向分布式数据库兼容。
 
-单表字段数量控制，row size不要超过存储引擎的页大小（innodb\_page\_size）。
+单表字段数量控制，row size不要超过存储引擎的页大小（innodb\_page\_size）。  
 
-mysql innodb存储引擎中vchar(255)，超过255会索引到一个页中。
-
-字段设置not null default。
+字段设置not null default。  
 
 写数据库使用on duplicate key update，保证数据库短暂下线后，数据最终一致性。
 
@@ -560,7 +558,7 @@ if(condition1()) {
 
 ## **后续内容**
 
-RedisModule,DBModule 的实现。
+DBCache 的的实现。
 
 PlayerConditionModulede 的实现。
 
