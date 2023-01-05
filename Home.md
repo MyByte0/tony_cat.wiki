@@ -396,7 +396,7 @@ db_data定义数据库存储内容，主message定义的int，string作为公共
 
 对外接口：让其他服务节点注册服务，以及根据其他节点发来的key转发消息包。
 
-注意其他的Server在发现和RouterServer断开连接时需要停止对外服务，防止闹裂。如果是像LogicServer这种有状态服务，还需要立即让自己的数据其持久化。
+注意其他的Server在发现和RouterServer断开连接时需要停止对外服务，防止脑裂。如果是像LogicServer这种有状态服务，还需要立即让自己的数据其持久化。
 
 在RouterServer达到一半数量故障后，停止对外服务。
 
